@@ -1,18 +1,22 @@
 """Runs the rounds, scoring, power-ups and leaderboard."""
 import time
 
-from . import config, leaderboard, powerups
+from . import classes, config, leaderboard, powerups
 
 FREEZE_SECONDS = 5
 
 
 class Game:
-    def __init__(self, questions, players, generator, input_source, conn=None):
+    def __init__(self, questions, players, generator, input_source, conn=None,
+                 class_id=None):
         self.questions = questions
         self.players = players
         self.generator = generator
         self.input = input_source
         self.conn = conn   # optional: bank scores into logged-in accounts
+        self.class_id = class_id
+        self.powerups_enabled = (classes.powerups_enabled(conn, class_id)
+                                 if conn else True)
 
     def points(self, question, elapsed, allowed=None):
         """Faster correct answers earn more, up to MAX_POINTS."""
@@ -25,9 +29,12 @@ class Game:
 
     def shop(self, player):
         """Let a player spend score on power-ups before the question."""
+        if not self.powerups_enabled:
+            return
         for kind in self.input.get_purchases(player, self):
             try:
-                cost = powerups.buy(player, kind, self.players)
+                cost = powerups.buy(player, kind, self.players,
+                                     self.powerups_enabled)
                 print(f"  {player.name} bought {kind} for {cost}")
             except ValueError as e:
                 print(f"  {player.name}: {e}")
@@ -65,4 +72,5 @@ class Game:
         if self.conn:
             for p in self.players:
                 if p.user_id:
-                    leaderboard.bank_score(self.conn, p.user_id, p.score)
+                    leaderboard.bank_score(self.conn, p.user_id, p.score,
+                                          self.class_id)

@@ -25,6 +25,17 @@ No pip packages needed.
 - **Global leaderboard** ranks by lifetime points earned, so spending never
   lowers your rank. The first account created on a Pi becomes the admin.
 
+## Classes (teachers and students)
+- Role (student or teacher) is chosen at sign-up.
+- A teacher creates a class and gets a code like `MAT-4KQ`. Students join with
+  it (several classes allowed) and are shown what the teacher can see first.
+- The teacher's report lists games, total, best and average per student, and
+  exports as CSV. It only counts games played in that class, and a 0-point
+  game still counts as played.
+- Power-ups can be switched off per class. The game engine enforces it
+  (`powerups.buy(..., enabled=False)` raises), so hiding the bar isn't the only guard.
+- Teachers can only read and change their own classes.
+
 ## Layout
 - `main.py` console demo game
 - `quiz/config.py` settings (model, timeouts, points, prices, roll cost)
@@ -32,14 +43,16 @@ No pip packages needed.
 - `quiz/question.py`, `quiz/player.py`, `quiz/game.py` game core
 - `quiz/inputs.py` InputSource and ConsoleInput. Add buttons or web input here.
 - `quiz/db.py`, `quiz/auth.py` SQLite accounts and sessions (salted scrypt)
+- `quiz/classes.py` class codes, joining, per-class power-up switch, reports
 - `quiz/powerups.py`, `quiz/outfits.py`, `quiz/leaderboard.py` the points economy
 - `quiz/server.py` stdlib web server and JSON API
 - `web/` the front page (Start Screen with login, How to Play, live leaderboard)
 - `docs/QuizIt-Wireframe.png` / `.svg` flowchart, `docs/wireframe.html` clickable wireframe
 
 ## Status
-Built: Start Screen (front page), login/register, How to Play, live global
-leaderboard, backend for power-ups, outfit rolls and banking.
-Not built yet: Join/Lobby, Create Quiz, Play, Results, Profile, Outfit Shop and
-Admin screens (buttons show a "coming in the next build" note).
+Built: front page (still the single generic Start Screen), login/register,
+How to Play, live global leaderboard. Backend and API for power-ups, outfit
+rolls, banking and classes (23 tests, including real HTTP checks).
+Next: split the front page into landing / Student Home / Teacher Home, then
+Join/Lobby, Create Quiz, Play, Results, Profile, Outfit Shop and dashboards.
 Global leaderboard is per-Pi (SQLite). Syncing to a hosted API is future work.

@@ -29,8 +29,10 @@ def rank_of(player, players):
     return sum(1 for p in players if p.score > player.score)
 
 
-def buy(player, kind, players):
+def buy(player, kind, players, enabled=True):
     """Charge the player and queue the power-up. Returns the price paid."""
+    if not enabled:
+        raise ValueError("Power-ups are turned off for this class.")
     if kind not in config.POWERUP_BASE_PRICES:
         raise ValueError(f"Unknown power-up: {kind}")
     cost = price(kind, rank_of(player, players), len(players))

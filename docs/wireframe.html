@@ -12,119 +12,194 @@
   header b { font-size: 1.1rem; }
   header span { color: #cbbfe3; font-size: .9rem; }
   .layout { display: grid; gap: 16px; padding: 16px; max-width: 1100px; margin: 0 auto; grid-template-columns: minmax(0,1fr); }
-  @media (min-width: 800px) { .layout { grid-template-columns: 220px minmax(0,1fr); } }
+  @media (min-width: 800px) { .layout { grid-template-columns: 230px minmax(0,1fr); } }
   nav { display: grid; gap: 6px; align-content: start; }
+  nav h3 { margin: 10px 0 0; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: #555; }
   nav button { text-align: left; min-height: 40px; padding: 0 12px; border: 2px solid #111; background: #fff; cursor: pointer; font: inherit; }
   nav button[aria-current="true"] { background: var(--p); color: #fff; }
   nav .new::after { content: " NEW"; background: var(--gold); color: #111; font-size: .7rem; font-weight: 800; padding: 1px 6px; border-radius: 9px; margin-left: 6px; }
-  .frame { background: #fff; border: 3px solid #111; border-radius: 14px; overflow: hidden; min-height: 520px; }
+  .frame { background: #fff; border: 3px solid #111; border-radius: 14px; overflow: hidden; min-height: 520px; display: none; }
+  .frame.on { display: block; }
   .frame > h2 { margin: 0; background: var(--p); color: #fff; padding: 12px 16px; font-size: 1.2rem; }
   .body { padding: 16px; display: grid; gap: 10px; max-width: 520px; margin: 0 auto; }
-  .frame { display: none; } .frame.on { display: block; }
   .box { border: 2px solid #111; padding: 10px 12px; background: #fff; }
   .box.btn { cursor: pointer; text-align: center; font: inherit; width: 100%; }
   .box.btn:hover { background: #eadcff; }
-  .note { font-size: .85rem; color: #444; background: #fff7d6; padding: 6px 8px; border-radius: 6px; }
+  .note { font-size: .85rem; color: #444; background: #fff7d6; padding: 6px 8px; border-radius: 6px; margin: 0; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; } .row > * { flex: 1; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .dim { opacity: .45; text-decoration: line-through; }
-  .pts { background: var(--gold); font-weight: 700; border: 2px solid #111; padding: 2px 10px; border-radius: 14px; }
-  .hc { background: #000; color: #fff; } .hc .box { background: #000; border-color: #fff; color: #fff; }
+  .pts { background: var(--gold); font-weight: 700; border: 2px solid #111; padding: 2px 10px; border-radius: 14px; float: right; font-size: .8rem; }
+  table { width: 100%; border-collapse: collapse; } th, td { border: 2px solid #111; padding: 6px 8px; text-align: left; }
+  label.switch { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+  label.switch input { width: 22px; height: 22px; }
+  body.no-powerups .powerbar { display: none; }
+  body:not(.no-powerups) .powerbar-off { display: none; }
 </style>
 </head>
 <body>
-<header><b>QuizIt clickable wireframe</b><span>Low fidelity. Click the boxes to follow the flow, or use the list.</span></header>
+<header><b>QuizIt clickable wireframe</b><span>Low fidelity. Click the boxes to follow the flow, or use the list. Gold NEW = added in this revision.</span></header>
 <div class="layout">
 <nav id="nav" aria-label="Screens"></nav>
 <div id="screens">
 
-<section class="frame" id="start" data-title="Start Screen" data-new>
-  <h2>Start Screen <span class="pts" style="float:right;font-size:.8rem">Chris · 1,300 pts</span></h2>
+<section class="frame" id="start" data-title="Start Screen (before login)" data-group="Everyone" data-new>
+  <h2>Start Screen</h2>
   <div class="body">
-    <div class="box">Game code: [ A B C 1 2 3 ] <button class="box btn" data-go="lobby" style="margin-top:8px">Join Game</button></div>
-    <button class="box btn" data-go="create">Create Quiz</button>
+    <div class="box">Game code: [ A B C 1 2 3 ] <button class="box btn" data-go="lobby" style="margin-top:8px">Join as guest</button></div>
     <div class="row">
       <button class="box btn" data-go="how">How to Play</button>
       <button class="box btn" data-go="lb">Global Leaderboard</button>
     </div>
-    <div class="row">
-      <button class="box btn" data-go="login">Log in / Register</button>
-      <button class="box btn" data-go="profile">Profile &amp; outfits</button>
-    </div>
-    <button class="box btn" data-go="admin">Admin Panel (admin only)</button>
-    <p class="note">Top bar on every screen: text size A- A+ and High contrast toggle.</p>
+    <button class="box btn" data-go="login">Log in / Sign up</button>
+    <p class="note">Same page for everyone until they log in. Top bar on every screen: text size A- A+ and High contrast.</p>
   </div>
 </section>
 
-<section class="frame" id="login" data-title="Log in / Register" data-new>
-  <h2>Log in / Register</h2>
-  <div class="body">
-    <div class="row"><div class="box">Log in</div><div class="box">Create account</div></div>
-    <div class="box">Name</div><div class="box">Password</div>
-    <button class="box btn" data-go="start">Submit</button>
-    <p class="note">Logged-in players bank points and appear on the global leaderboard. Guests can still join with a code.</p>
-    <button class="box btn" data-go="start">Back</button>
-  </div>
-</section>
-
-<section class="frame" id="how" data-title="How to Play" data-new>
+<section class="frame" id="how" data-title="How to Play" data-group="Everyone" data-new>
   <h2>How to Play</h2>
   <div class="body">
     <div class="box">1. Join with the host's 6-character code</div>
     <div class="box">2. Answer before the timer ends. Three answers are AI-written near-misses.</div>
-    <div class="box">3. Spend points on power-ups (cheaper when you trail)<br>50/50 · Time freeze · Double points</div>
+    <div class="box">3. Spend points on power-ups (cheaper when you trail), if your teacher allows them<br>50/50 · Time freeze · Double points</div>
     <div class="box">4. Bank points to your account. Roll for outfits.</div>
     <button class="box btn" data-go="start">Got it</button>
   </div>
 </section>
 
-<section class="frame" id="lb" data-title="Global Leaderboard" data-new>
+<section class="frame" id="lb" data-title="Global Leaderboard" data-group="Everyone" data-new>
   <h2>Global Leaderboard</h2>
   <div class="body">
     <div class="box">1 &nbsp; sam &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 8,400</div>
     <div class="box">2 &nbsp; jules &nbsp;&nbsp; 6,200</div>
     <div class="box">3 &nbsp; chris (you) 1,800</div>
-    <p class="note">Ranked by lifetime points, so spending on outfits never lowers your rank.</p>
+    <p class="note">Ranked by lifetime points, so spending on outfits never lowers your rank. Display names only.</p>
     <button class="box btn" data-go="start">Back</button>
   </div>
 </section>
 
-<section class="frame" id="admin" data-title="Admin Panel">
-  <h2>Admin Panel</h2>
+<section class="frame" id="login" data-title="Log in / Sign up" data-group="Everyone" data-new>
+  <h2>Log in / Sign up</h2>
   <div class="body">
-    <button class="box btn" data-go="users">Manage Users</button>
-    <button class="box btn" data-go="settings">Adjust Settings</button>
-    <button class="box btn" data-go="start">Back</button>
+    <div class="row"><div class="box">Log in</div><div class="box">Sign up</div></div>
+    <div class="box">Name</div><div class="box">Password</div>
+    <div class="box">I am a: &nbsp; (&bull;) Student &nbsp; ( ) Teacher</div>
+    <div class="row">
+      <button class="box btn" data-go="student">Submit as student</button>
+      <button class="box btn" data-go="teacher">Submit as teacher</button>
+    </div>
+    <p class="note">Role is chosen once at sign-up. The first account on a Pi is the owner (admin).</p>
   </div>
 </section>
 
-<section class="frame" id="users" data-title="Manage Users">
+<section class="frame" id="student" data-title="Student Home" data-group="Student" data-new>
+  <h2>Student Home <span class="pts">chris · 1,300 pts</span></h2>
+  <div class="body">
+    <div class="box">Game code: [ A B C 1 2 3 ] <button class="box btn" data-go="lobby" style="margin-top:8px">Join game</button></div>
+    <div class="box"><b>My classes</b><br>Math 101 (Ms. Rivera) · power-ups on<br>Biology (Mr. Chen) · power-ups off</div>
+    <div class="row">
+      <button class="box btn" data-go="joinclass">Join a class</button>
+      <button class="box btn" data-go="profile">Profile &amp; outfits</button>
+    </div>
+    <button class="box btn" data-go="lb">Class + global leaderboard</button>
+  </div>
+</section>
+
+<section class="frame" id="joinclass" data-title="Join a Class" data-group="Student" data-new>
+  <h2>Join a Class</h2>
+  <div class="body">
+    <div class="box">Class code: [ M A T - 4 K Q ]</div>
+    <div class="box"><b>Math 101</b> · taught by Ms. Rivera</div>
+    <p class="note">Your teacher will see your display name, your score in this class's games, how many games you played, and when you last played. They cannot see your other classes, your password, or your outfits.</p>
+    <button class="box btn" data-go="student">Confirm join</button>
+    <button class="box btn" data-go="student">Cancel</button>
+  </div>
+</section>
+
+<section class="frame" id="profile" data-title="Profile" data-group="Student" data-new>
+  <h2>Profile</h2>
+  <div class="body">
+    <div class="box">[ Avatar ] chris</div>
+    <div class="box">Banked points: 1,300 · Lifetime: 1,800</div>
+    <div class="box">My outfits: Classic (equipped) · Midnight</div>
+    <button class="box btn" data-go="shop">Outfit Shop</button>
+    <button class="box btn" data-go="student">Back</button>
+  </div>
+</section>
+
+<section class="frame" id="shop" data-title="Outfit Shop (roll)" data-group="Student" data-new>
+  <h2>Outfit Shop</h2>
+  <div class="body">
+    <div class="box">Roll cost: 500 points (play points only, no real money)</div>
+    <div class="box">Odds: Common 70% · Rare 25% · Legendary 5%</div>
+    <div class="box">Duplicates refund 100 / 250 / 500 points</div>
+    <button class="box btn" data-go="profile">Roll!</button>
+    <button class="box btn" data-go="student">Back</button>
+  </div>
+</section>
+
+<section class="frame" id="teacher" data-title="Teacher Home" data-group="Teacher" data-new>
+  <h2>Teacher Home</h2>
+  <div class="body">
+    <div class="box"><b>My classes</b><br>Math 101 · code MAT-4KQ · 24 students<br>Biology · code BIO-7XC · 18 students</div>
+    <button class="box btn" data-go="dash">Open class dashboard</button>
+    <div class="row">
+      <button class="box btn" data-go="settings">Create class / settings</button>
+      <button class="box btn" data-go="create">Create Quiz</button>
+    </div>
+    <button class="box btn" data-go="lobby">Launch live game</button>
+    <button class="box btn" data-go="users">Admin Panel (Pi owner only)</button>
+  </div>
+</section>
+
+<section class="frame" id="dash" data-title="Class Dashboard" data-group="Teacher" data-new>
+  <h2>Class Dashboard · Math 101</h2>
+  <div class="body" style="max-width:640px">
+    <div class="box">Class code: <b>MAT-4KQ</b> · 24 students · Power-ups: <b>On</b></div>
+    <table>
+      <tr><th>Student</th><th>Games</th><th>Total</th><th>Best</th></tr>
+      <tr><td>sam</td><td>3</td><td>4,200</td><td>1,800</td></tr>
+      <tr><td>jules</td><td>2</td><td>2,900</td><td>1,650</td></tr>
+      <tr><td>moe</td><td>1</td><td>0</td><td>0</td></tr>
+    </table>
+    <div class="row">
+      <span class="box">Export CSV</span><span class="box">Print / PDF</span>
+      <button class="box btn" data-go="settings">Class settings</button>
+    </div>
+    <p class="note">A student who played but scored 0 still counts as a game played.</p>
+    <button class="box btn" data-go="teacher">Back</button>
+  </div>
+</section>
+
+<section class="frame" id="settings" data-title="Class Settings" data-group="Teacher" data-new>
+  <h2>Class Settings · Math 101</h2>
+  <div class="body">
+    <label class="switch box"><input type="checkbox" id="pu-switch" checked> Allow power-ups in this class's games</label>
+    <div class="box">Difficulty: 1 2 3 4 5</div>
+    <div class="box">Timer (sec): 10 20 30 60</div>
+    <div class="box">Volume: Low Med High &nbsp; Vibrations: Off On</div>
+    <div class="box">Text size: Aa Aa Aa &nbsp; High contrast: Off On</div>
+    <button class="box btn" data-go="users">Roster: add / remove students</button>
+    <p class="note">Try the switch, then open Play: the power-up bar disappears when it is off.</p>
+    <button class="box btn" data-go="play">Preview Play screen</button>
+    <button class="box btn" data-go="teacher">Back</button>
+  </div>
+</section>
+
+<section class="frame" id="users" data-title="Manage Users / Roster" data-group="Teacher">
   <h2>Manage Users</h2>
   <div class="body">
     <div class="box">Search users...</div>
-    <div class="box">Jim &nbsp; Player &nbsp; Offline</div>
-    <div class="box">Alice &nbsp; Admin &nbsp; Ready</div>
-    <div class="box">Bob &nbsp; Admin &nbsp; Idle</div>
-    <div class="box">Vinnie &nbsp; Player &nbsp; Ready</div>
+    <div class="box">Jim &nbsp; Student &nbsp; Offline</div>
+    <div class="box">Alice &nbsp; Teacher &nbsp; Ready</div>
+    <div class="box">Vinnie &nbsp; Student &nbsp; Ready</div>
     <div class="box">+ Add User</div>
-    <button class="box btn" data-go="admin">Back</button>
+    <p class="note">Teachers see their own class roster. The Pi owner sees every account.</p>
+    <button class="box btn" data-go="teacher">Back</button>
   </div>
 </section>
 
-<section class="frame" id="settings" data-title="Adjust Settings">
-  <h2>Adjust Settings</h2>
-  <div class="body">
-    <div class="box">Difficulty: 1 2 3 4 5</div>
-    <div class="box">Timer (sec): 10 20 30 60</div>
-    <div class="box">Volume: Low Med High</div>
-    <div class="box">Vibrations: Off On</div>
-    <div class="box">Text size: Aa Aa Aa</div>
-    <div class="box">High contrast: Off On</div>
-    <button class="box btn" data-go="admin">Back</button>
-  </div>
-</section>
-
-<section class="frame" id="create" data-title="Create Quiz">
+<section class="frame" id="create" data-title="Create Quiz" data-group="Teacher">
   <h2>Create Quiz</h2>
   <div class="body">
     <div class="box">Topic</div><div class="box">Difficulty</div><div class="box"># of Players</div>
@@ -133,33 +208,35 @@
   </div>
 </section>
 
-<section class="frame" id="lobby" data-title="Join / Lobby">
+<section class="frame" id="lobby" data-title="Join / Lobby" data-group="Game">
   <h2>Join / Lobby</h2>
   <div class="body">
     <div class="box">Player 1 - Ready</div><div class="box">Player 2 - Ready</div><div class="box">Player 3 - Waiting</div>
+    <p class="note">Class game or guest code.</p>
     <button class="box btn" data-go="play">Begin when ready</button>
   </div>
 </section>
 
-<section class="frame" id="play" data-title="Play" data-new>
-  <h2>Play <span class="pts" style="float:right;font-size:.8rem">Score 1,240 · Rank 3 of 4 · 0:12</span></h2>
+<section class="frame" id="play" data-title="Play" data-group="Game" data-new>
+  <h2>Play <span class="pts">Score 1,240 · Rank 3 of 4 · 0:12</span></h2>
   <div class="body">
     <div class="box">Question text</div>
     <div class="grid2">
       <button class="box btn" data-go="results">Ans A</button><button class="box btn" data-go="results">Ans B</button>
       <button class="box btn" data-go="results">Ans C</button><button class="box btn" data-go="results">Ans D</button>
     </div>
-    <div class="box"><b>Power-ups</b> (buy before the question; prices reflect your rank)
+    <div class="box powerbar"><b>Power-ups</b> (buy before the question; prices reflect your rank)
       <div class="row" style="margin-top:8px">
         <span class="box">50/50<br>90</span><span class="box">+5s<br>60</span><span class="box">2x pts<br>150</span>
       </div>
     </div>
-    <p class="note">Buying reduces your in-game score. After 50/50, two answers are greyed out.</p>
-    <div class="grid2"><div class="box dim">Ans B</div><div class="box dim">Ans D</div></div>
+    <p class="note powerbar">Buying reduces your in-game score. After 50/50, two answers are greyed out.</p>
+    <div class="grid2 powerbar"><div class="box dim">Ans B</div><div class="box dim">Ans D</div></div>
+    <p class="note powerbar-off">Power-ups are turned off for this class. The bar is hidden and purchases are refused by the game engine.</p>
   </div>
 </section>
 
-<section class="frame" id="results" data-title="Results" data-new>
+<section class="frame" id="results" data-title="Results" data-group="Game" data-new>
   <h2>Results</h2>
   <div class="body">
     <div class="box">1st ... &nbsp; 2nd ... &nbsp; 3rd ...</div>
@@ -169,29 +246,7 @@
       <button class="box btn" data-go="shop">Spend on outfit roll</button>
       <button class="box btn" data-go="lb">Leaderboard</button>
     </div>
-    <button class="box btn" data-go="start">Back to Start Screen</button>
-  </div>
-</section>
-
-<section class="frame" id="profile" data-title="Profile" data-new>
-  <h2>Profile</h2>
-  <div class="body">
-    <div class="box">[ Avatar ] chris</div>
-    <div class="box">Banked points: 1,300 · Lifetime: 1,800</div>
-    <div class="box">My outfits: Classic (equipped) · Midnight</div>
-    <button class="box btn" data-go="shop">Outfit Shop</button>
-    <button class="box btn" data-go="start">Back</button>
-  </div>
-</section>
-
-<section class="frame" id="shop" data-title="Outfit Shop (roll)" data-new>
-  <h2>Outfit Shop</h2>
-  <div class="body">
-    <div class="box">Roll cost: 500 points (play points only, no real money)</div>
-    <div class="box">Odds: Common 70% · Rare 25% · Legendary 5%</div>
-    <div class="box">Duplicates refund 100 / 250 / 500 points</div>
-    <button class="box btn" data-go="profile">Roll!</button>
-    <button class="box btn" data-go="start">Back</button>
+    <button class="box btn" data-go="student">Back to home</button>
   </div>
 </section>
 
@@ -200,21 +255,28 @@
 <script>
 const frames = [...document.querySelectorAll(".frame")];
 const nav = document.getElementById("nav");
-function show(id) {
-  frames.forEach(f => f.classList.toggle("on", f.id === id));
-  nav.querySelectorAll("button").forEach(b => b.setAttribute("aria-current", String(b.dataset.id === id)));
-  history.replaceState(null, "", "#" + id);
-}
+let group = "";
 frames.forEach(f => {
+  if (f.dataset.group !== group) {
+    group = f.dataset.group;
+    const h = document.createElement("h3"); h.textContent = group; nav.append(h);
+  }
   const b = document.createElement("button");
   b.textContent = f.dataset.title; b.dataset.id = f.id;
   if (f.hasAttribute("data-new")) b.className = "new";
   b.onclick = () => show(f.id);
   nav.append(b);
 });
+function show(id) {
+  frames.forEach(f => f.classList.toggle("on", f.id === id));
+  nav.querySelectorAll("button").forEach(b => b.setAttribute("aria-current", String(b.dataset.id === id)));
+  history.replaceState(null, "", "#" + id);
+}
 document.addEventListener("click", e => {
   const g = e.target.closest("[data-go]"); if (g) show(g.dataset.go);
 });
+document.getElementById("pu-switch").addEventListener("change", e =>
+  document.body.classList.toggle("no-powerups", !e.target.checked));
 show(location.hash.slice(1) || "start");
 </script>
 </body>

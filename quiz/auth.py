@@ -19,11 +19,16 @@ def _hash(password, salt):
     return hashlib.scrypt(password.encode(), salt=salt, n=2 ** 14, r=8, p=1)
 
 
-def register(conn, name, password):
+ROLES = ("student", "teacher")
+
+
+def register(conn, name, password, role="student"):
     if not NAME_RE.match(name or ""):
         raise AuthError("Name must be 3-16 letters, numbers or underscores.")
     if len(password or "") < 6:
         raise AuthError("Password must be at least 6 characters.")
+    if role not in ROLES:
+        raise AuthError("Choose student or teacher.")
     salt = secrets.token_bytes(16)
     # The first account on a fresh Pi is the owner and gets the Admin Panel.
     first = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
@@ -32,7 +37,7 @@ def register(conn, name, password):
             "INSERT INTO users (name, salt, pw_hash, role, created) "
             "VALUES (?, ?, ?, ?, ?)",
             (name, salt, _hash(password, salt),
-             "admin" if first else "player", time.time()))
+             "admin" if first else role, time.time()))
         conn.execute("INSERT INTO inventory VALUES (?, 'classic')",
                      (cur.lastrowid,))
         conn.commit()

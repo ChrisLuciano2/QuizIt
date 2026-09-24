@@ -2,16 +2,19 @@
 import time
 
 
-def bank_score(conn, user_id, score):
-    """Add a finished game's score to the account and the game history."""
-    if score <= 0:
-        return
+def bank_score(conn, user_id, score, class_id=None):
+    """Record a finished game and add its score to the account.
+
+    A 0-point game is still recorded so teachers see that the student played.
+    """
+    score = max(0, score)
     with conn:
         conn.execute("UPDATE users SET points = points + ?, "
                      "lifetime = lifetime + ? WHERE id = ?",
                      (score, score, user_id))
-        conn.execute("INSERT INTO games (user_id, score, played) "
-                     "VALUES (?, ?, ?)", (user_id, score, time.time()))
+        conn.execute("INSERT INTO games (user_id, score, played, class_id) "
+                     "VALUES (?, ?, ?, ?)",
+                     (user_id, score, time.time(), class_id))
 
 
 def top(conn, limit=10):

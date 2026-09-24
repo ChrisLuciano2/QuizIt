@@ -1,7 +1,9 @@
 import random
 import unittest
 
-from quiz import auth, config, db, leaderboard, outfits, powerups
+from quiz import auth, classes, config, db, leaderboard, outfits, powerups
+from quiz.game import Game
+from quiz.inputs import InputSource
 from quiz.player import Player
 from quiz.question import Question
 
@@ -55,7 +57,7 @@ class AccountTests(unittest.TestCase):
         b = auth.register(self.conn, "guest", "secret1")
         roles = {r["id"]: r["role"] for r in
                  self.conn.execute("SELECT id, role FROM users")}
-        self.assertEqual((roles[a], roles[b]), ("admin", "player"))
+        self.assertEqual((roles[a], roles[b]), ("admin", "student"))
 
     def test_rejects_bad_input(self):
         auth.register(self.conn, "chris", "secret1")
@@ -126,6 +128,96 @@ class ShopTests(unittest.TestCase):
                     for _ in range(4000)]
         self.assertAlmostEqual(rarities.count("common") / 4000, 0.70, delta=0.04)
         self.assertGreater(rarities.count("legendary"), 0)
+
+
+class ClassTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = db.connect(":memory:")
+        auth.register(self.conn, "owner", "secret1")          # admin
+        self.t = self._user(auth.register(self.conn, "teach", "secret1", "teacher"))
+        self.s1 = self._user(auth.register(self.conn, "stud_a", "secret1"))
+        self.s2 = self._user(auth.register(self.conn, "stud_b", "secret1"))
+        self.cls = classes.create_class(self.conn, self.t, "Math 101")
+
+    def _user(self, uid):
+        return self.conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+
+    def test_signup_roles(self):
+        self.assertEqual(self.t["role"], "teacher")
+        with self.assertRaises(auth.AuthError):
+            auth.register(self.conn, "sneaky", "secret1", "admin")
+
+    def test_code_format_and_case_insensitive_join(self):
+        self.assertRegex(self.cls["code"], r"^MAT-[A-Z0-9]{3}$")
+        got = classes.join(self.conn, self.s1, " " + self.cls["code"].lower() + " ")
+        self.assertEqual(got["name"], "Math 101")
+
+    def test_only_teachers_create_and_only_students_join(self):
+        with self.assertRaises(classes.ClassError):
+            classes.create_class(self.conn, self.s1, "Nope")
+        with self.assertRaises(classes.ClassError):
+            classes.join(self.conn, self.t, self.cls["code"])
+        with self.assertRaises(classes.ClassError):
+            classes.join(self.conn, self.s1, "ZZZ-999")
+
+    def test_join_twice_is_harmless_and_multiple_classes_allowed(self):
+        other = classes.create_class(self.conn, self.t, "Art")
+        for _ in range(2):
+            classes.join(self.conn, self.s1, self.cls["code"])
+        classes.join(self.conn, self.s1, other["code"])
+        self.assertEqual(len(classes.list_for(self.conn, self.s1)), 2)
+        self.assertEqual(classes.list_for(self.conn, self.t)[0]["students"] in (0, 1), True)
+
+    def test_preview_shows_privacy_note(self):
+        p = classes.preview(self.conn, self.cls["code"])
+        self.assertEqual(p["teacher"], "teach")
+        self.assertIn("teacher will see", p["note"])
+
+    def test_report_only_counts_this_class_and_includes_zero_games(self):
+        other = classes.create_class(self.conn, self.t, "Art")
+        for s in (self.s1, self.s2):
+            classes.join(self.conn, s, self.cls["code"])
+        leaderboard.bank_score(self.conn, self.s1["id"], 800, self.cls["id"])
+        leaderboard.bank_score(self.conn, self.s1["id"], 400, self.cls["id"])
+        leaderboard.bank_score(self.conn, self.s1["id"], 999, other["id"])   # other class
+        leaderboard.bank_score(self.conn, self.s2["id"], 0, self.cls["id"])  # played, scored 0
+        rows = {r["name"]: r for r in classes.report(self.conn, self.t, self.cls["id"])["students"]}
+        self.assertEqual((rows["stud_a"]["games"], rows["stud_a"]["total"],
+                          rows["stud_a"]["best"], rows["stud_a"]["average"]), (2, 1200, 800, 600))
+        self.assertEqual(rows["stud_b"]["games"], 1)
+        csv_text = classes.report_csv(self.conn, self.t, self.cls["id"])
+        self.assertTrue(csv_text.startswith("student,games,total,best,average,last_played"))
+
+    def test_teachers_only_see_their_own_classes(self):
+        rival = self._user(auth.register(self.conn, "rival", "secret1", "teacher"))
+        for fn in (lambda: classes.report(self.conn, rival, self.cls["id"]),
+                   lambda: classes.set_powerups(self.conn, rival, self.cls["id"], False)):
+            with self.assertRaises(classes.ClassError):
+                fn()
+        with self.assertRaises(classes.ClassError):
+            classes.report(self.conn, self.s1, self.cls["id"])   # students can't either
+
+    def test_powerup_switch_is_enforced_by_the_engine(self):
+        class Gen:
+            def generate(self, q, c, n=3): return ["x", "y", "z"]
+
+        class Buyer(InputSource):
+            def get_answer(self, p, q, shown): return q.choices.index(q.correct)
+            def get_purchases(self, p, g): return ["double_points"] if p.score >= 300 else []
+
+        def play(enabled):
+            classes.set_powerups(self.conn, self.t, self.cls["id"], enabled)
+            p = Player("stud_a", self.s1["id"])
+            Game([Question("q1", "A"), Question("q2", "B")], [p], Gen(), Buyer(),
+                 self.conn, self.cls["id"]).run()
+            return p.score
+
+        on, off = play(True), play(False)
+        self.assertLess(off, 2100)          # no double points: at most 2 x 1000
+        self.assertGreater(on, off)         # bought double points on question 2
+        with self.assertRaises(ValueError):  # and buy() itself refuses when off
+            p = Player("x"); p.score = 999
+            powerups.buy(p, "fifty_fifty", [p], enabled=False)
 
 
 if __name__ == "__main__":

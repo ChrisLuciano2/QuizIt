@@ -1,12 +1,14 @@
 """Web server: static front end plus a small JSON API. Standard library only."""
 import json
 import mimetypes
+import re
 import sys
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
-from . import auth, config, db, leaderboard, outfits, powerups
+from . import auth, classes, config, db, leaderboard, outfits, powerups
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 COOKIE = "quizit_session"
@@ -32,6 +34,17 @@ def make_handler(conn):
 
         def user(self):
             return auth.user_for_token(conn, self.token())
+
+        def send_csv(self, text, filename):
+            data = text.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition",
+                             f'attachment; filename="{filename}"')
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
 
         def send_json(self, status, body, cookie=None):
             data = json.dumps(body).encode()
@@ -76,7 +89,31 @@ def make_handler(conn):
                     "base": config.POWERUP_BASE_PRICES,
                     "min_mult": config.PRICE_MIN_MULT,
                     "max_mult": config.PRICE_MAX_MULT})
+            if path.startswith("/api/classes"):
+                return self.class_get(path)
             self.serve_static(path)
+
+        def class_get(self, path):
+            row = self.user()
+            if not row:
+                return self.send_json(401, {"error": "Log in first."})
+            try:
+                if path == "/api/classes":
+                    return self.send_json(
+                        200, {"classes": classes.list_for(conn, row)})
+                if path == "/api/classes/preview":
+                    code = parse_qs(urlparse(self.path).query).get("code", [""])[0]
+                    return self.send_json(200, classes.preview(conn, code))
+                m = re.fullmatch(r"/api/classes/(\d+)/report(\.csv)?", path)
+                if m:
+                    cid = int(m.group(1))
+                    if m.group(2):
+                        return self.send_csv(classes.report_csv(conn, row, cid),
+                                             f"class-{cid}-report.csv")
+                    return self.send_json(200, classes.report(conn, row, cid))
+                self.send_json(404, {"error": "Not found."})
+            except classes.ClassError as e:
+                self.send_json(400, {"error": str(e)})
 
         def do_POST(self):
             path = self.path.split("?")[0]
@@ -84,7 +121,8 @@ def make_handler(conn):
             try:
                 if path in ("/api/register", "/api/login"):
                     name, pw = body.get("name"), body.get("password")
-                    uid = (auth.register(conn, name, pw)
+                    uid = (auth.register(conn, name, pw,
+                                         body.get("role") or "student")
                            if path == "/api/register"
                            else auth.login(conn, name, pw))
                     token = auth.start_session(conn, uid)
@@ -103,6 +141,18 @@ def make_handler(conn):
                     return self.send_json(401, {"error": "Log in first."})
                 if path == "/api/gacha":
                     result = outfits.open_box(conn, row["id"])
+                elif path == "/api/classes":
+                    made = classes.create_class(conn, row, body.get("name"))
+                    result = {"class": {"id": made["id"], "name": made["name"],
+                                        "code": made["code"]}}
+                elif path == "/api/classes/join":
+                    result = {"class": classes.join(conn, row, body.get("code"))}
+                elif path == "/api/classes/powerups":
+                    if not isinstance(body.get("enabled"), bool):
+                        raise ValueError("enabled must be true or false.")
+                    classes.set_powerups(conn, row, int(body.get("id") or 0),
+                                         body["enabled"])
+                    result = {}
                 elif path == "/api/equip":
                     outfits.equip(conn, row["id"], body.get("outfit"))
                     result = {}
@@ -111,7 +161,7 @@ def make_handler(conn):
                 fresh = auth.user_for_token(conn, self.token())
                 return self.send_json(200, {**result,
                                             "user": public_user(conn, fresh)})
-            except (auth.AuthError, ValueError) as e:
+            except (auth.AuthError, classes.ClassError, ValueError) as e:
                 self.send_json(400, {"error": str(e)})
 
         def serve_static(self, path):
