@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1700" width="1800" height="1700" font-family="Segoe UI, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#111"/></marker></defs>
+<rect width="1800" height="1700" fill="#fff"/>
+<rect x="750" y="30" width="300" height="278" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M750 80V42a12 12 0 0 1 12-12H1038a12 12 0 0 1 12 12V80z" fill="#522498"/>
+<text x="900.0" y="63" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Start Screen (front page)</text>
+<rect x="764" y="92" width="272" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="900.0" y="111" text-anchor="middle" font-size="14">Join Game (code)</text>
+<rect x="764" y="126" width="272" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="900.0" y="145" text-anchor="middle" font-size="14">Create Quiz</text>
+<rect x="764" y="160" width="272" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="900.0" y="179" text-anchor="middle" font-size="14">How to Play</text>
+<rect x="764" y="194" width="272" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="900.0" y="213" text-anchor="middle" font-size="14">Global Leaderboard</text>
+<rect x="764" y="228" width="272" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="900.0" y="247" text-anchor="middle" font-size="14">Log in / Points badge</text>
+<rect x="764" y="262" width="272" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="900.0" y="281" text-anchor="middle" font-size="14">Admin Panel (admin only)</text>
+<rect x="996" y="18" width="52" height="24" rx="12" fill="#f5c542" stroke="#111" stroke-width="1.5"/><text x="1022" y="35" text-anchor="middle" font-size="12" font-weight="800">NEW</text>
+<rect x="30" y="380" width="250" height="176" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M30 430V392a12 12 0 0 1 12-12H268a12 12 0 0 1 12 12V430z" fill="#522498"/>
+<text x="155.0" y="413" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Log in / Register</text>
+<rect x="44" y="442" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="155.0" y="461" text-anchor="middle" font-size="14">Name</text>
+<rect x="44" y="476" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="155.0" y="495" text-anchor="middle" font-size="14">Password</text>
+<rect x="44" y="510" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="155.0" y="529" text-anchor="middle" font-size="14">Log in | Create account</text>
+<rect x="226" y="368" width="52" height="24" rx="12" fill="#f5c542" stroke="#111" stroke-width="1.5"/><text x="252" y="385" text-anchor="middle" font-size="12" font-weight="800">NEW</text>
+<rect x="314" y="380" width="250" height="210" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M314 430V392a12 12 0 0 1 12-12H552a12 12 0 0 1 12 12V430z" fill="#522498"/>
+<text x="439.0" y="413" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">How to Play</text>
+<rect x="328" y="442" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="439.0" y="461" text-anchor="middle" font-size="14">1 Join with code</text>
+<rect x="328" y="476" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="439.0" y="495" text-anchor="middle" font-size="14">2 Answer (near-miss AI answers)</text>
+<rect x="328" y="510" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="439.0" y="529" text-anchor="middle" font-size="14">3 Spend points on power-ups</text>
+<rect x="328" y="544" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="439.0" y="563" text-anchor="middle" font-size="14">4 Bank points, unlock outfits</text>
+<rect x="510" y="368" width="52" height="24" rx="12" fill="#f5c542" stroke="#111" stroke-width="1.5"/><text x="536" y="385" text-anchor="middle" font-size="12" font-weight="800">NEW</text>
+<rect x="598" y="380" width="250" height="210" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M598 430V392a12 12 0 0 1 12-12H836a12 12 0 0 1 12 12V430z" fill="#522498"/>
+<text x="723.0" y="413" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Global Leaderboard</text>
+<rect x="612" y="442" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="723.0" y="461" text-anchor="middle" font-size="14">1st  sam    8,400</text>
+<rect x="612" y="476" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="723.0" y="495" text-anchor="middle" font-size="14">2nd  jules  6,200</text>
+<rect x="612" y="510" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="723.0" y="529" text-anchor="middle" font-size="14">3rd  you    1,800</text>
+<rect x="612" y="544" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="723.0" y="563" text-anchor="middle" font-size="14">Ranked by lifetime points</text>
+<rect x="794" y="368" width="52" height="24" rx="12" fill="#f5c542" stroke="#111" stroke-width="1.5"/><text x="820" y="385" text-anchor="middle" font-size="12" font-weight="800">NEW</text>
+<rect x="882" y="380" width="250" height="142" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M882 430V392a12 12 0 0 1 12-12H1120a12 12 0 0 1 12 12V430z" fill="#522498"/>
+<text x="1007.0" y="413" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Admin Panel</text>
+<rect x="896" y="442" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1007.0" y="461" text-anchor="middle" font-size="14">Manage Users</text>
+<rect x="896" y="476" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1007.0" y="495" text-anchor="middle" font-size="14">Adjust Settings</text>
+<rect x="1166" y="380" width="250" height="176" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M1166 430V392a12 12 0 0 1 12-12H1404a12 12 0 0 1 12 12V430z" fill="#522498"/>
+<text x="1291.0" y="413" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Join / Lobby</text>
+<rect x="1180" y="442" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1291.0" y="461" text-anchor="middle" font-size="14">Player 1 - Ready</text>
+<rect x="1180" y="476" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1291.0" y="495" text-anchor="middle" font-size="14">Player 2 - Ready</text>
+<rect x="1180" y="510" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1291.0" y="529" text-anchor="middle" font-size="14">Player 3 - Waiting</text>
+<rect x="1450" y="380" width="250" height="210" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M1450 430V392a12 12 0 0 1 12-12H1688a12 12 0 0 1 12 12V430z" fill="#522498"/>
+<text x="1575.0" y="413" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Create Quiz</text>
+<rect x="1464" y="442" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1575.0" y="461" text-anchor="middle" font-size="14">Topic</text>
+<rect x="1464" y="476" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1575.0" y="495" text-anchor="middle" font-size="14">Difficulty</text>
+<rect x="1464" y="510" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1575.0" y="529" text-anchor="middle" font-size="14"># of Players</text>
+<rect x="1464" y="544" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1575.0" y="563" text-anchor="middle" font-size="14">AI near-miss answers: On</text>
+<rect x="30" y="700" width="250" height="210" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M30 750V712a12 12 0 0 1 12-12H268a12 12 0 0 1 12 12V750z" fill="#522498"/>
+<text x="155.0" y="733" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Profile</text>
+<rect x="44" y="762" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="155.0" y="781" text-anchor="middle" font-size="14">Avatar + name</text>
+<rect x="44" y="796" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="155.0" y="815" text-anchor="middle" font-size="14">Banked points: 1,300</text>
+<rect x="44" y="830" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="155.0" y="849" text-anchor="middle" font-size="14">Lifetime points: 1,800</text>
+<rect x="44" y="864" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="155.0" y="883" text-anchor="middle" font-size="14">My outfits (equip)</text>
+<rect x="226" y="688" width="52" height="24" rx="12" fill="#f5c542" stroke="#111" stroke-width="1.5"/><text x="252" y="705" text-anchor="middle" font-size="12" font-weight="800">NEW</text>
+<rect x="598" y="700" width="250" height="278" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M598 750V712a12 12 0 0 1 12-12H836a12 12 0 0 1 12 12V750z" fill="#522498"/>
+<text x="723.0" y="733" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Adjust Settings</text>
+<rect x="612" y="762" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="723.0" y="781" text-anchor="middle" font-size="14">Difficulty 1 2 3 4 5</text>
+<rect x="612" y="796" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="723.0" y="815" text-anchor="middle" font-size="14">Timer 10 20 30 60</text>
+<rect x="612" y="830" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="723.0" y="849" text-anchor="middle" font-size="14">Volume Low Med High</text>
+<rect x="612" y="864" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="723.0" y="883" text-anchor="middle" font-size="14">Vibrations Off On</text>
+<rect x="612" y="898" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="723.0" y="917" text-anchor="middle" font-size="14">Text size Aa Aa Aa</text>
+<rect x="612" y="932" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="723.0" y="951" text-anchor="middle" font-size="14">High contrast Off On</text>
+<rect x="882" y="700" width="250" height="210" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M882 750V712a12 12 0 0 1 12-12H1120a12 12 0 0 1 12 12V750z" fill="#522498"/>
+<text x="1007.0" y="733" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Manage Users</text>
+<rect x="896" y="762" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1007.0" y="781" text-anchor="middle" font-size="14">Search users...</text>
+<rect x="896" y="796" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1007.0" y="815" text-anchor="middle" font-size="14">Jim   Player  Offline</text>
+<rect x="896" y="830" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1007.0" y="849" text-anchor="middle" font-size="14">Alice Admin   Ready</text>
+<rect x="896" y="864" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1007.0" y="883" text-anchor="middle" font-size="14">+ Add User</text>
+<rect x="30" y="1000" width="250" height="244" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M30 1050V1012a12 12 0 0 1 12-12H268a12 12 0 0 1 12 12V1050z" fill="#522498"/>
+<text x="155.0" y="1033" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Outfit Shop (roll)</text>
+<rect x="44" y="1062" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="155.0" y="1081" text-anchor="middle" font-size="14">Roll cost: 500 pts</text>
+<rect x="44" y="1096" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="155.0" y="1115" text-anchor="middle" font-size="14">Common 70% Rare 25%</text>
+<rect x="44" y="1130" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="155.0" y="1149" text-anchor="middle" font-size="14">Legendary 5%</text>
+<rect x="44" y="1164" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="155.0" y="1183" text-anchor="middle" font-size="14">Duplicate = refund</text>
+<rect x="44" y="1198" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="155.0" y="1217" text-anchor="middle" font-size="14">Equip outfit</text>
+<rect x="226" y="988" width="52" height="24" rx="12" fill="#f5c542" stroke="#111" stroke-width="1.5"/><text x="252" y="1005" text-anchor="middle" font-size="12" font-weight="800">NEW</text>
+<rect x="1263" y="1000" width="340" height="210" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M1263 1050V1012a12 12 0 0 1 12-12H1591a12 12 0 0 1 12 12V1050z" fill="#522498"/>
+<text x="1433.0" y="1033" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Play</text>
+<rect x="1277" y="1062" width="312" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1433.0" y="1081" text-anchor="middle" font-size="14">Question text</text>
+<rect x="1277" y="1096" width="312" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1433.0" y="1115" text-anchor="middle" font-size="14">Ans A          Ans B</text>
+<rect x="1277" y="1130" width="312" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1433.0" y="1149" text-anchor="middle" font-size="14">Ans C          Ans D</text>
+<rect x="1277" y="1164" width="312" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1433.0" y="1183" text-anchor="middle" font-size="14">Timer + your score + rank</text>
+<rect x="900" y="1000" width="290" height="210" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M900 1050V1012a12 12 0 0 1 12-12H1178a12 12 0 0 1 12 12V1050z" fill="#522498"/>
+<text x="1045.0" y="1033" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Power-up Bar (in Play)</text>
+<rect x="914" y="1062" width="262" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1045.0" y="1081" text-anchor="middle" font-size="14">50/50            90 - 230</text>
+<rect x="914" y="1096" width="262" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1045.0" y="1115" text-anchor="middle" font-size="14">Time freeze    60 - 150</text>
+<rect x="914" y="1130" width="262" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1045.0" y="1149" text-anchor="middle" font-size="14">Double points  150 - 380</text>
+<rect x="914" y="1164" width="262" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1045.0" y="1183" text-anchor="middle" font-size="14">Price rises with your rank</text>
+<rect x="1136" y="988" width="52" height="24" rx="12" fill="#f5c542" stroke="#111" stroke-width="1.5"/><text x="1162" y="1005" text-anchor="middle" font-size="12" font-weight="800">NEW</text>
+<rect x="1293" y="1330" width="280" height="176" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M1293 1380V1342a12 12 0 0 1 12-12H1561a12 12 0 0 1 12 12V1380z" fill="#522498"/>
+<text x="1433.0" y="1363" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Results</text>
+<rect x="1307" y="1392" width="252" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1433.0" y="1411" text-anchor="middle" font-size="14">1st ... 2nd ... 3rd ...</text>
+<rect x="1307" y="1426" width="252" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1433.0" y="1445" text-anchor="middle" font-size="14">Points banked to account</text>
+<rect x="1307" y="1460" width="252" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1433.0" y="1479" text-anchor="middle" font-size="14">Print scores / PDF</text>
+<rect x="1519" y="1318" width="52" height="24" rx="12" fill="#f5c542" stroke="#111" stroke-width="1.5"/><text x="1545" y="1335" text-anchor="middle" font-size="12" font-weight="800">NEW</text>
+<path d="M900.0 308 V340" stroke="#111" stroke-width="2.2" fill="none"/>
+<path d="M155.0 340 H1575.0" stroke="#111" stroke-width="2.2" fill="none"/>
+<path d="M155 340 L155 380" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M439 340 L439 380" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M723 340 L723 380" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M1007 340 L1007 380" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M1291 340 L1291 380" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M1575 340 L1575 380" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M155 556 L155 640 L155 640 L155 700" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M947 522 L947 640 L723 640 L723 700" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M1067 522 L1067 660 L1007 660 L1007 700" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M155 910 L155 1000" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M1291 556 L1291 940 L1373 940 L1373 1000" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M1575 590 L1575 940 L1493 940 L1493 1000" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M1190 1105 L1263 1105" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<text x="905" y="1236" font-size="14" font-style="italic" fill="#333">buy before each question</text>
+<path d="M1433 1210 L1433 1330" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M1293 1418 L800 1418 L800 1300 L604 1300 L604 1130 L280 1122" fill="none" stroke="#111" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#a)"/>
+<text x="380" y="1290" font-size="14" font-style="italic" fill="#333">Bank points, then spend on a roll</text>
+<path d="M1573 1418 L1770 1418 L1770 40 L1050 40" fill="none" stroke="#111" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#a)"/>
+<text x="1590" y="1384" font-size="14" font-style="italic" fill="#333">Results returns</text><text x="1590" y="1402" font-size="14" font-style="italic" fill="#333">to Start Screen</text>
+<rect x="30" y="1580" width="52" height="24" rx="12" fill="#f5c542" stroke="#111" stroke-width="1.5"/><text x="56" y="1597" text-anchor="middle" font-size="12" font-weight="800">NEW</text><text x="94" y="1598" font-size="16">Added in this revision (unmarked screens are from the original wireframe)</text>
+<text x="30" y="1634" font-size="15">Points: in-game score is spent on power-ups. Ending score is banked to your account and ranks you globally.</text>
+<text x="30" y="1658" font-size="15">Outfit rolls use banked points only and never real money. Contrast and text size are available on every screen.</text>
+</svg>

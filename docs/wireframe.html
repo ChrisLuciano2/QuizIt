@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuizIt Clickable Wireframe</title>
+<style>
+  :root { --p: #522498; --gold: #f5c542; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 system-ui, "Segoe UI", sans-serif; background: #eee; color: #111; }
+  header { background: #111; color: #fff; padding: 12px 16px; display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+  header b { font-size: 1.1rem; }
+  header span { color: #cbbfe3; font-size: .9rem; }
+  .layout { display: grid; gap: 16px; padding: 16px; max-width: 1100px; margin: 0 auto; grid-template-columns: minmax(0,1fr); }
+  @media (min-width: 800px) { .layout { grid-template-columns: 220px minmax(0,1fr); } }
+  nav { display: grid; gap: 6px; align-content: start; }
+  nav button { text-align: left; min-height: 40px; padding: 0 12px; border: 2px solid #111; background: #fff; cursor: pointer; font: inherit; }
+  nav button[aria-current="true"] { background: var(--p); color: #fff; }
+  nav .new::after { content: " NEW"; background: var(--gold); color: #111; font-size: .7rem; font-weight: 800; padding: 1px 6px; border-radius: 9px; margin-left: 6px; }
+  .frame { background: #fff; border: 3px solid #111; border-radius: 14px; overflow: hidden; min-height: 520px; }
+  .frame > h2 { margin: 0; background: var(--p); color: #fff; padding: 12px 16px; font-size: 1.2rem; }
+  .body { padding: 16px; display: grid; gap: 10px; max-width: 520px; margin: 0 auto; }
+  .frame { display: none; } .frame.on { display: block; }
+  .box { border: 2px solid #111; padding: 10px 12px; background: #fff; }
+  .box.btn { cursor: pointer; text-align: center; font: inherit; width: 100%; }
+  .box.btn:hover { background: #eadcff; }
+  .note { font-size: .85rem; color: #444; background: #fff7d6; padding: 6px 8px; border-radius: 6px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; } .row > * { flex: 1; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dim { opacity: .45; text-decoration: line-through; }
+  .pts { background: var(--gold); font-weight: 700; border: 2px solid #111; padding: 2px 10px; border-radius: 14px; }
+  .hc { background: #000; color: #fff; } .hc .box { background: #000; border-color: #fff; color: #fff; }
+</style>
+</head>
+<body>
+<header><b>QuizIt clickable wireframe</b><span>Low fidelity. Click the boxes to follow the flow, or use the list.</span></header>
+<div class="layout">
+<nav id="nav" aria-label="Screens"></nav>
+<div id="screens">
+
+<section class="frame" id="start" data-title="Start Screen" data-new>
+  <h2>Start Screen <span class="pts" style="float:right;font-size:.8rem">Chris · 1,300 pts</span></h2>
+  <div class="body">
+    <div class="box">Game code: [ A B C 1 2 3 ] <button class="box btn" data-go="lobby" style="margin-top:8px">Join Game</button></div>
+    <button class="box btn" data-go="create">Create Quiz</button>
+    <div class="row">
+      <button class="box btn" data-go="how">How to Play</button>
+      <button class="box btn" data-go="lb">Global Leaderboard</button>
+    </div>
+    <div class="row">
+      <button class="box btn" data-go="login">Log in / Register</button>
+      <button class="box btn" data-go="profile">Profile &amp; outfits</button>
+    </div>
+    <button class="box btn" data-go="admin">Admin Panel (admin only)</button>
+    <p class="note">Top bar on every screen: text size A- A+ and High contrast toggle.</p>
+  </div>
+</section>
+
+<section class="frame" id="login" data-title="Log in / Register" data-new>
+  <h2>Log in / Register</h2>
+  <div class="body">
+    <div class="row"><div class="box">Log in</div><div class="box">Create account</div></div>
+    <div class="box">Name</div><div class="box">Password</div>
+    <button class="box btn" data-go="start">Submit</button>
+    <p class="note">Logged-in players bank points and appear on the global leaderboard. Guests can still join with a code.</p>
+    <button class="box btn" data-go="start">Back</button>
+  </div>
+</section>
+
+<section class="frame" id="how" data-title="How to Play" data-new>
+  <h2>How to Play</h2>
+  <div class="body">
+    <div class="box">1. Join with the host's 6-character code</div>
+    <div class="box">2. Answer before the timer ends. Three answers are AI-written near-misses.</div>
+    <div class="box">3. Spend points on power-ups (cheaper when you trail)<br>50/50 · Time freeze · Double points</div>
+    <div class="box">4. Bank points to your account. Roll for outfits.</div>
+    <button class="box btn" data-go="start">Got it</button>
+  </div>
+</section>
+
+<section class="frame" id="lb" data-title="Global Leaderboard" data-new>
+  <h2>Global Leaderboard</h2>
+  <div class="body">
+    <div class="box">1 &nbsp; sam &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 8,400</div>
+    <div class="box">2 &nbsp; jules &nbsp;&nbsp; 6,200</div>
+    <div class="box">3 &nbsp; chris (you) 1,800</div>
+    <p class="note">Ranked by lifetime points, so spending on outfits never lowers your rank.</p>
+    <button class="box btn" data-go="start">Back</button>
+  </div>
+</section>
+
+<section class="frame" id="admin" data-title="Admin Panel">
+  <h2>Admin Panel</h2>
+  <div class="body">
+    <button class="box btn" data-go="users">Manage Users</button>
+    <button class="box btn" data-go="settings">Adjust Settings</button>
+    <button class="box btn" data-go="start">Back</button>
+  </div>
+</section>
+
+<section class="frame" id="users" data-title="Manage Users">
+  <h2>Manage Users</h2>
+  <div class="body">
+    <div class="box">Search users...</div>
+    <div class="box">Jim &nbsp; Player &nbsp; Offline</div>
+    <div class="box">Alice &nbsp; Admin &nbsp; Ready</div>
+    <div class="box">Bob &nbsp; Admin &nbsp; Idle</div>
+    <div class="box">Vinnie &nbsp; Player &nbsp; Ready</div>
+    <div class="box">+ Add User</div>
+    <button class="box btn" data-go="admin">Back</button>
+  </div>
+</section>
+
+<section class="frame" id="settings" data-title="Adjust Settings">
+  <h2>Adjust Settings</h2>
+  <div class="body">
+    <div class="box">Difficulty: 1 2 3 4 5</div>
+    <div class="box">Timer (sec): 10 20 30 60</div>
+    <div class="box">Volume: Low Med High</div>
+    <div class="box">Vibrations: Off On</div>
+    <div class="box">Text size: Aa Aa Aa</div>
+    <div class="box">High contrast: Off On</div>
+    <button class="box btn" data-go="admin">Back</button>
+  </div>
+</section>
+
+<section class="frame" id="create" data-title="Create Quiz">
+  <h2>Create Quiz</h2>
+  <div class="body">
+    <div class="box">Topic</div><div class="box">Difficulty</div><div class="box"># of Players</div>
+    <div class="box">AI near-miss answers: On</div>
+    <button class="box btn" data-go="play">Start</button>
+  </div>
+</section>
+
+<section class="frame" id="lobby" data-title="Join / Lobby">
+  <h2>Join / Lobby</h2>
+  <div class="body">
+    <div class="box">Player 1 - Ready</div><div class="box">Player 2 - Ready</div><div class="box">Player 3 - Waiting</div>
+    <button class="box btn" data-go="play">Begin when ready</button>
+  </div>
+</section>
+
+<section class="frame" id="play" data-title="Play" data-new>
+  <h2>Play <span class="pts" style="float:right;font-size:.8rem">Score 1,240 · Rank 3 of 4 · 0:12</span></h2>
+  <div class="body">
+    <div class="box">Question text</div>
+    <div class="grid2">
+      <button class="box btn" data-go="results">Ans A</button><button class="box btn" data-go="results">Ans B</button>
+      <button class="box btn" data-go="results">Ans C</button><button class="box btn" data-go="results">Ans D</button>
+    </div>
+    <div class="box"><b>Power-ups</b> (buy before the question; prices reflect your rank)
+      <div class="row" style="margin-top:8px">
+        <span class="box">50/50<br>90</span><span class="box">+5s<br>60</span><span class="box">2x pts<br>150</span>
+      </div>
+    </div>
+    <p class="note">Buying reduces your in-game score. After 50/50, two answers are greyed out.</p>
+    <div class="grid2"><div class="box dim">Ans B</div><div class="box dim">Ans D</div></div>
+  </div>
+</section>
+
+<section class="frame" id="results" data-title="Results" data-new>
+  <h2>Results</h2>
+  <div class="body">
+    <div class="box">1st ... &nbsp; 2nd ... &nbsp; 3rd ...</div>
+    <div class="box">+1,240 points banked to your account</div>
+    <div class="box">Print scores / PDF</div>
+    <div class="row">
+      <button class="box btn" data-go="shop">Spend on outfit roll</button>
+      <button class="box btn" data-go="lb">Leaderboard</button>
+    </div>
+    <button class="box btn" data-go="start">Back to Start Screen</button>
+  </div>
+</section>
+
+<section class="frame" id="profile" data-title="Profile" data-new>
+  <h2>Profile</h2>
+  <div class="body">
+    <div class="box">[ Avatar ] chris</div>
+    <div class="box">Banked points: 1,300 · Lifetime: 1,800</div>
+    <div class="box">My outfits: Classic (equipped) · Midnight</div>
+    <button class="box btn" data-go="shop">Outfit Shop</button>
+    <button class="box btn" data-go="start">Back</button>
+  </div>
+</section>
+
+<section class="frame" id="shop" data-title="Outfit Shop (roll)" data-new>
+  <h2>Outfit Shop</h2>
+  <div class="body">
+    <div class="box">Roll cost: 500 points (play points only, no real money)</div>
+    <div class="box">Odds: Common 70% · Rare 25% · Legendary 5%</div>
+    <div class="box">Duplicates refund 100 / 250 / 500 points</div>
+    <button class="box btn" data-go="profile">Roll!</button>
+    <button class="box btn" data-go="start">Back</button>
+  </div>
+</section>
+
+</div>
+</div>
+<script>
+const frames = [...document.querySelectorAll(".frame")];
+const nav = document.getElementById("nav");
+function show(id) {
+  frames.forEach(f => f.classList.toggle("on", f.id === id));
+  nav.querySelectorAll("button").forEach(b => b.setAttribute("aria-current", String(b.dataset.id === id)));
+  history.replaceState(null, "", "#" + id);
+}
+frames.forEach(f => {
+  const b = document.createElement("button");
+  b.textContent = f.dataset.title; b.dataset.id = f.id;
+  if (f.hasAttribute("data-new")) b.className = "new";
+  b.onclick = () => show(f.id);
+  nav.append(b);
+});
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-go]"); if (g) show(g.dataset.go);
+});
+show(location.hash.slice(1) || "start");
+</script>
+</body>
+</html>

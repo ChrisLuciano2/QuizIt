@@ -1,41 +1,68 @@
-"""Runs the rounds, scoring and leaderboard."""
+"""Runs the rounds, scoring, power-ups and leaderboard."""
 import time
 
-from . import config
+from . import config, leaderboard, powerups
+
+FREEZE_SECONDS = 5
 
 
 class Game:
-    def __init__(self, questions, players, generator, input_source):
+    def __init__(self, questions, players, generator, input_source, conn=None):
         self.questions = questions
         self.players = players
         self.generator = generator
         self.input = input_source
+        self.conn = conn   # optional: bank scores into logged-in accounts
 
-    def points(self, question, elapsed):
+    def points(self, question, elapsed, allowed=None):
         """Faster correct answers earn more, up to MAX_POINTS."""
+        allowed = allowed or question.seconds
         half = config.MAX_POINTS / 2
-        return int(half + half * max(0, 1 - elapsed / question.seconds))
+        return int(half + half * max(0, 1 - elapsed / allowed))
 
     def leaderboard(self):
         return sorted(self.players, key=lambda p: p.score, reverse=True)
 
+    def shop(self, player):
+        """Let a player spend score on power-ups before the question."""
+        for kind in self.input.get_purchases(player, self):
+            try:
+                cost = powerups.buy(player, kind, self.players)
+                print(f"  {player.name} bought {kind} for {cost}")
+            except ValueError as e:
+                print(f"  {player.name}: {e}")
+
     def play_question(self, question):
         question.build(self.generator)
         print(f"\n{question.text}")
-        for i, choice in enumerate(question.choices):
-            print(f"  {i + 1}. {choice}")
         for player in self.players:
+            self.shop(player)
+            shown = list(range(len(question.choices)))
+            if "fifty_fifty" in player.active:
+                shown = powerups.apply_fifty_fifty(question)
+            allowed = question.seconds + (
+                FREEZE_SECONDS if "time_freeze" in player.active else 0)
+            for i in shown:
+                print(f"  {i + 1}. {question.choices[i]}")
             start = time.time()
-            pick = self.input.get_answer(player, question)
+            pick = self.input.get_answer(player, question, shown)
             elapsed = time.time() - start
-            if elapsed <= question.seconds and question.is_correct(pick):
-                player.score += self.points(question, elapsed)
-                print(f"  {player.name}: correct")
+            if elapsed <= allowed and question.is_correct(pick):
+                earned = self.points(question, elapsed, allowed)
+                if "double_points" in player.active:
+                    earned *= 2
+                player.score += earned
+                print(f"  {player.name}: correct (+{earned})")
             else:
                 print(f"  {player.name}: wrong")
+            player.active.clear()
 
     def run(self):
         for question in self.questions:
             self.play_question(question)
             print("Leaderboard:",
                   [(p.name, p.score) for p in self.leaderboard()])
+        if self.conn:
+            for p in self.players:
+                if p.user_id:
+                    leaderboard.bank_score(self.conn, p.user_id, p.score)
