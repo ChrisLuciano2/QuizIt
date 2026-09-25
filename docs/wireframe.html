@@ -33,8 +33,23 @@
   table { width: 100%; border-collapse: collapse; } th, td { border: 2px solid #111; padding: 6px 8px; text-align: left; }
   label.switch { display: flex; gap: 10px; align-items: center; cursor: pointer; }
   label.switch input { width: 22px; height: 22px; }
+  /* ?sheet shows every screen at once (used to render QuizIt-All-Screens.png) */
+  body.sheet header, body.sheet nav { display: none; }
+  body.sheet { background: #fff; }
+  body.sheet .layout { max-width: none; display: block; padding: 24px; }
+  body.sheet #screens { display: grid; grid-template-columns: repeat(4, 400px); gap: 28px 24px; justify-content: center; align-items: start; }
+  body.sheet .frame { display: block; min-height: 0; }
+  body.sheet .frame .btn { pointer-events: none; }
+  body.sheet .frame > h2::before { content: attr(data-n) ". "; }
+  body.sheet .frame[data-new]::after { content: "NEW"; position: absolute; top: -10px; right: 12px; background: var(--gold); border: 2px solid #111; border-radius: 12px; font-size: .7rem; font-weight: 800; padding: 1px 8px; }
+  body.sheet .frame { position: relative; overflow: visible; }
+  body.sheet .frame > h2 { border-radius: 10px 10px 0 0; }
+  body.sheet .powerbar-off { display: block; }
+  body.sheet .sheet-title { display: block; }
+  .sheet-title { display: none; grid-column: 1 / -1; font-size: 1.5rem; font-weight: 800; }
+  .sheet-title small { font-weight: 400; font-size: 1rem; color: #444; margin-left: 12px; }
   body.no-powerups .powerbar { display: none; }
-  body:not(.no-powerups) .powerbar-off { display: none; }
+  body:not(.no-powerups):not(.sheet) .powerbar-off { display: none; }
 </style>
 </head>
 <body>
@@ -277,7 +292,22 @@ document.addEventListener("click", e => {
 });
 document.getElementById("pu-switch").addEventListener("change", e =>
   document.body.classList.toggle("no-powerups", !e.target.checked));
-show(location.hash.slice(1) || "start");
+if (location.search.includes("sheet")) {
+  document.body.classList.add("sheet");
+  const t = document.createElement("div");
+  t.className = "sheet-title";
+  t.innerHTML = 'QuizIt: all screens <small>Low-fidelity wireframe. Gold NEW = added in this revision. Group: Everyone / Student / Teacher / Game.</small>';
+  document.getElementById("screens").prepend(t);
+  frames.forEach((f, i) => f.querySelector("h2").dataset.n = i + 1);
+  frames.forEach(f => {
+    const g = document.createElement("div");
+    g.style.cssText = "font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:#555;padding:6px 16px 0";
+    g.textContent = f.dataset.group;
+    f.querySelector("h2").after(g);
+  });
+} else {
+  show(location.hash.slice(1) || "start");
+}
 </script>
 </body>
 </html>

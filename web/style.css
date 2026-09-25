@@ -2,7 +2,8 @@
   --bg: #0e0a17;
   --surface: #1b1429;
   --surface-2: #261b3b;
-  --line: #3a2c57;
+  --line: #3a2c57;        /* decorative dividers only */
+  --edge: #8f7bc0;        /* control outlines, 3:1+ against every surface */
   --text: #ffffff;
   --muted: #cbbfe3;
   --purple: #522498;      /* GCU purple */
@@ -19,6 +20,7 @@
   --surface: #000;
   --surface-2: #000;
   --line: #fff;
+  --edge: #fff;
   --muted: #fff;
   --purple: #fff;
   --purple-hi: #ffd84d;
@@ -56,7 +58,7 @@ button, input { font: inherit; color: inherit; }
 .bar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .a11y { display: flex; gap: 6px; }
 .a11y button { min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 10px;
-  background: transparent; border: 1px solid var(--line); cursor: pointer; }
+  background: transparent; border: 1px solid var(--edge); cursor: pointer; }
 .a11y button[aria-pressed="true"] { background: var(--accent); color: #000; border-color: var(--accent); }
 
 /* Account chip */
@@ -66,15 +68,15 @@ button, input { font: inherit; color: inherit; }
 .chip .who b { font-size: 0.95rem; }
 .chip .who span { color: var(--gold); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .chip button { min-height: 36px; border-radius: 999px; padding: 0 14px; cursor: pointer;
-  background: var(--surface-2); border: 1px solid var(--line); }
+  background: var(--surface-2); border: 1px solid var(--edge); }
 .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); flex: none; }
 .avatar.sm { width: 32px; height: 32px; }
 
 /* Buttons */
-.btn { min-height: 48px; padding: 0 22px; border-radius: 12px; border: 2px solid var(--line);
+.btn { min-height: 48px; padding: 0 22px; border-radius: 12px; border: 2px solid var(--edge);
   background: var(--surface); font-weight: 700; cursor: pointer; }
 .btn:hover { border-color: var(--accent); }
-.btn.primary { background: var(--purple); border-color: var(--purple-hi); }
+.btn.primary { background: var(--purple); border-color: var(--edge); }
 .btn.primary:hover { background: var(--purple-hi); }
 .btn.ghost { background: transparent; }
 .btn.wide { width: 100%; margin-top: 12px; }
@@ -96,7 +98,7 @@ h1 em { font-style: normal; color: var(--accent); background: linear-gradient(tr
 .join-row { display: flex; gap: 10px; }
 .join-row input { flex: 1; min-width: 0; min-height: 56px; padding: 0 14px; text-transform: uppercase;
   font: 700 1.6rem ui-monospace, Consolas, monospace; letter-spacing: 0.25em;
-  background: var(--bg); border: 2px solid var(--line); border-radius: 10px; }
+  background: var(--bg); border: 2px solid var(--edge); border-radius: 10px; }
 .join-row input::placeholder { color: #8f80ad; letter-spacing: 0.25em; }
 .join-row input[aria-invalid="true"] { border-color: var(--danger); }
 .join-row .btn { min-height: 56px; }
@@ -139,12 +141,12 @@ dialog h2 { margin-bottom: 14px; font-size: 1.6rem; }
 .dlg-x { position: absolute; right: 10px; top: 10px; margin: 0; }
 .dlg-x button { width: 44px; height: 44px; font-size: 1.6rem; background: none; border: 0; cursor: pointer; }
 .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
-.tabs button { flex: 1; min-height: 44px; border-radius: 10px; border: 2px solid var(--line);
+.tabs button { flex: 1; min-height: 44px; border-radius: 10px; border: 2px solid var(--edge);
   background: transparent; cursor: pointer; font-weight: 700; }
 .tabs button[aria-selected="true"] { background: var(--purple); border-color: var(--purple-hi); }
 dialog label { display: block; font-weight: 700; margin-top: 12px; }
 dialog input { width: 100%; min-height: 48px; padding: 0 12px; margin-top: 6px; background: var(--bg);
-  border: 2px solid var(--line); border-radius: 10px; }
+  border: 2px solid var(--edge); border-radius: 10px; }
 .error { min-height: 1.4em; margin: 10px 0 0; color: var(--danger); font-weight: 700; }
 :root[data-contrast="high"] .error { color: #ff8a9b; }
 .how { padding-left: 1.2rem; display: grid; gap: 12px; }
