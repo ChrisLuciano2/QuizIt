@@ -4,6 +4,7 @@ import unittest
 from quiz import auth, classes, config, db, leaderboard, outfits, powerups
 from quiz.game import Game
 from quiz.inputs import InputSource
+from quiz.verify import Verdict
 from quiz.player import Player
 from quiz.question import Question
 
@@ -188,6 +189,12 @@ class ClassTests(unittest.TestCase):
         csv_text = classes.report_csv(self.conn, self.t, self.cls["id"])
         self.assertTrue(csv_text.startswith("student,games,total,best,average,last_played"))
 
+    def test_new_class_has_power_ups_off(self):
+        self.assertFalse(classes.powerups_enabled(self.conn, self.cls["id"]))
+        self.assertFalse(classes.list_for(self.conn, self.t)[0]["powerups_enabled"])
+        self.assertFalse(classes.powerups_enabled(self.conn, None))      # no class
+        self.assertFalse(classes.powerups_enabled(self.conn, 99999))     # unknown class
+
     def test_teachers_only_see_their_own_classes(self):
         rival = self._user(auth.register(self.conn, "rival", "secret1", "teacher"))
         for fn in (lambda: classes.report(self.conn, rival, self.cls["id"]),
@@ -199,7 +206,10 @@ class ClassTests(unittest.TestCase):
 
     def test_powerup_switch_is_enforced_by_the_engine(self):
         class Gen:
-            def generate(self, q, c, n=3): return ["x", "y", "z"]
+            def generate(self, q, c, n=3, minimum=None): return ["x", "y", "z", "w", "v"][:n]
+
+        class Checker:
+            def check(self, q, c, cand): return Verdict(True, "fine")
 
         class Buyer(InputSource):
             def get_answer(self, p, q, shown): return q.choices.index(q.correct)
@@ -209,7 +219,7 @@ class ClassTests(unittest.TestCase):
             classes.set_powerups(self.conn, self.t, self.cls["id"], enabled)
             p = Player("stud_a", self.s1["id"])
             Game([Question("q1", "A"), Question("q2", "B")], [p], Gen(), Buyer(),
-                 self.conn, self.cls["id"]).run()
+                 self.conn, self.cls["id"], verifier=Checker()).run()
             return p.score
 
         on, off = play(True), play(False)

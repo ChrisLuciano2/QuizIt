@@ -4,9 +4,9 @@
 |---|---|
 | **Product** | QuizIt (repo: TestIt) |
 | **Author** | Chris Luciano |
-| **Version** | 0.2 (draft) |
+| **Version** | 0.3 (draft) |
 | **Date** | 2026-09-25 |
-| **Status** | Draft. Scope changes below need instructor approval before more is built. |
+| **Status** | Draft. The instructor approved the scope and the web interface (reported by the author, 2026-09-25). The data-collection requirement is still unknown (Q3). |
 | **Repo** | github.com/ChrisLuciano2/TestIt (work is on local branch `feature/points-login-web`, not pushed) |
 | **Related** | `docs/QuizIt-Wireframe.png` (flow), `docs/QuizIt-All-Screens.png` (every screen), `docs/wireframe.html` (clickable) |
 
@@ -48,9 +48,10 @@ The original project brief was "a Kahoot-style quiz on a Pi" (Python, Pi 3 or 4,
 | A full game (lobby, 5 questions, results) completes with 3+ players on a Pi | Yes, on a Pi 3 or 4 |
 | Wrong answers judged "plausible" by testers | At least 3 of 4 questions per game |
 | Teacher can create a class, students join, report shows their scores | Yes, no manual database edits |
-| Power-ups off means no purchases possible | Enforced by the engine (verified by test) |
+| Power-ups are off by default, and while off no purchase can succeed | Enforced by the engine (verified by test) |
+| No question is played until its wrong answers are verified (AI check or teacher) | Enforced by the engine (verified by test) |
 | Front page passes contrast check | WCAG AA: text 4.5:1, control outlines 3:1, in normal and high-contrast modes (measured, see ACC-5) |
-| Automated tests | All pass; currently 23 |
+| Automated tests | All pass; currently 47 |
 
 ## 4. Users
 
@@ -58,7 +59,7 @@ The original project brief was "a Kahoot-style quiz on a Pi" (Python, Pi 3 or 4,
 |---|---|---|---|
 | **Guest** | Anyone with a game code | Join fast, no sign-up | Join a live game, see How to Play and the global leaderboard. Points are **not** banked. |
 | **Student** | Player with an account | Earn and keep points, unlock outfits, belong to classes | Everything a guest can, plus bank points, roll outfits, join classes with a code |
-| **Teacher** | Runs classes | Know who played and how they did; control the rules | Create classes, see the report for their own classes only, export CSV, switch power-ups on/off, create quizzes, launch games |
+| **Teacher** | Runs classes | Know who played and how they did; control the rules | Create classes, see the report for their own classes only, export CSV, turn power-ups on (they start off), create quizzes, review and approve wrong answers, launch games |
 | **Admin (Pi owner)** | First account created on a Pi | Manage the device | Everything a teacher can, and manage any class |
 
 Role is chosen at sign-up (student or teacher). The first account on a fresh Pi becomes admin regardless of the choice.
@@ -83,13 +84,15 @@ Role is chosen at sign-up (student or teacher). The first account on a fresh Pi 
 | 9 | Outfit roll and equip | **Backend** (API and avatar art; no shop screen) |
 | 10 | Classes: create, join by code, privacy preview | **Backend** |
 | 11 | Teacher report + CSV export | **Backend** |
-| 12 | Per-class power-up switch, engine-enforced | **Backend** |
+| 12 | Per-class power-up switch, off by default, engine-enforced | **Backend** |
 | 13 | Student Home, Teacher Home, generic landing page | Planned (Phase 2) |
 | 14 | Join/Lobby, Play, Results screens over the web | Planned (Phase 2) |
 | 15 | Create Quiz screen | Planned (Phase 2) |
 | 16 | Class Dashboard and Class Settings screens | Planned (Phase 2) |
 | 17 | Profile and Outfit Shop screens | Planned (Phase 2) |
 | 18 | Print scores / PDF from Results | Planned (Phase 2) |
+| 19 | Wrong-answer verification: separate AI check, teacher approval, fail-safe rules | **Backend** (engine and console; tested, incl. against a real model) |
+| 20 | Review Answers screen for teachers | Planned (Phase 2) |
 
 ### 5.3 Later (after the demo)
 - Hosted API for a truly global leaderboard (Pi syncs when online).
@@ -116,10 +119,32 @@ Requirement IDs are stable so tests and screens can reference them.
 
 ### 6.2 Game flow (GAME)
 - **GAME-1** A host creates a game with a list of questions, each with question text and one correct answer.
-- **GAME-2** For each question the LLM returns 3 wrong answers. The four choices are shuffled.
+- **GAME-2** Each question has three wrong answers, written by the LLM or typed by a teacher, plus the correct answer. The four choices are shuffled.
 - **GAME-3** Each question has a time limit (default 15 s). An answer after the limit scores zero.
-- **GAME-4** Wrong answers must differ from the correct answer (compared ignoring case) and from each other. If the LLM returns too few usable answers the question fails to build (see open question Q6).
+- **GAME-4** A question is played only after its wrong answers are verified (section 6.2a). A question that is not verified is skipped, with a message, and waits for a teacher.
 - **GAME-5** Results rank players by final score, and the final score is banked (see 6.5).
+
+### 6.2a Answer verification (VER)
+Decision (2026-09-25): wrong answers must be verified before they are used, by the teacher or by a separate AI.
+
+- **VER-1** A question can be played only if it is *verified* (the separate AI check passed every wrong answer shown) or *approved* (a teacher approved it or wrote the wrong answers). Anything else waits for a teacher.
+- **VER-2** The generator asks for 5 candidates, so a rejected answer is replaced by a spare and only 3 need to pass.
+- **VER-3** Before the AI check, a fixed rule removes any candidate that is the correct answer in disguise. Differences in capitals, accents, punctuation or a leading "the/a/an" are ignored, but a lone "A" is still a real answer (a letter, a grade).
+- **VER-4** The check is a separate model call with its own fact-checker prompt, asking whether the proposed answer is also correct or means the same as the known answer, with a short reason. Its model is configured separately from the writer (`VERIFIER_MODEL`), so a stronger or different model can be used where the hardware allows.
+- **VER-5 Fail safe.** If the checker is unreachable, times out or gives an unusable reply, the question goes to teacher review. That is never treated as a pass. After the first such failure the remaining candidates are not tried, which avoids repeated timeouts.
+- **VER-6 Status of a question:**
+
+| Status | Meaning | Playable |
+|---|---|---|
+| `draft` | Not built yet | No |
+| `verified` | The AI check passed every answer shown | Yes (unless VER-9) |
+| `needs_review` | The check rejected too many, was unavailable, never ran, or the writer failed | No |
+| `approved` | A teacher approved it, replaced the answers, or wrote them | Yes |
+
+- **VER-7** A teacher can approve as is, replace the wrong answers (exactly 3, none matching the correct answer, none blank), or type the wrong answers up front so no AI is used (status `approved`).
+- **VER-8** Each question keeps an audit list (candidate, pass or fail, reason) for the Review Answers screen. When a question needs review the teacher sees what the AI wrote, unfiltered.
+- **VER-9** Setting `REQUIRE_TEACHER_REVIEW` (default off): when on, an AI pass is not enough and a teacher must approve every question.
+- **VER-10** Review happens when a quiz is prepared, not during a live game.
 
 ### 6.3 Scoring (SCORE)
 - **SCORE-1** A correct answer within the time limit scores `500 + 500 × (1 − elapsed / allowed)`, truncated to an integer, so between 500 and 1,000. Instant answers score 1,000.
@@ -138,7 +163,7 @@ Power-ups are bought with the player's **in-game score** before a question. They
 - **POW-1 Rank-based price.** `price = base × multiplier`, rounded half-up to the nearest 10. The multiplier is linear in rank: the leader (rank 0) pays 1.5×, last place pays 0.6×, others are interpolated. A solo player pays 1.0×. Ties share the better rank.
 - **POW-2** Example prices in a 4-player game (leader / last): 50/50 230 / 90; Time freeze 150 / 60; Double points 380 / 150.
 - **POW-3** A purchase fails if the player's score is below the price. The price is deducted from in-game score, so buying costs ranking position.
-- **POW-4 Teacher switch.** If the class has power-ups turned off, no purchase can succeed. This is enforced in the game engine (the purchase function raises), not only by hiding the buttons. Guest games and games with no class have power-ups on.
+- **POW-4 Off by default (instructor requirement).** Power-ups are off unless a teacher turns them on for a class. New classes start off, and games with no class (guest games) start off too. While off, no purchase can succeed. This is enforced in the game engine (the purchase function raises), not only by hiding the buttons. A class's own setting always wins over a caller asking for them to be on. The console demo turns them on explicitly to show them.
 - **POW-5 Design intent.** Pricing by rank is the only balancing algorithm in the MVP. Cooldowns, per-game caps and difficulty scaling were considered and deferred.
 
 ### 6.5 Points, banking and leaderboard (PTS)
@@ -189,12 +214,13 @@ Full mockups: `docs/QuizIt-All-Screens.png`. Flow: `docs/QuizIt-Wireframe.png`.
 | 8 | Outfit Shop | Student | Odds, cost, roll | Planned (API done) |
 | 9 | Teacher Home | Teacher | My classes, create class, create quiz, launch game | Planned |
 | 10 | Class Dashboard | Teacher | Student table, export, power-up state | Planned (API done) |
-| 11 | Class Settings | Teacher | Power-ups switch, difficulty, timer, volume, vibrations, text size, contrast, roster | Planned (switch API done) |
+| 11 | Class Settings | Teacher | Power-ups switch (off by default), difficulty, timer, volume, vibrations, text size, contrast, roster | Planned (switch API done) |
 | 12 | Manage Users / Roster | Teacher, Admin | Search, add, remove | Planned |
 | 13 | Create Quiz | Teacher | Topic, difficulty, players, AI answers on | Planned |
-| 14 | Join / Lobby | Game | Who is ready | Planned |
-| 15 | Play | Game | Question, four answers, timer, score, rank, power-up bar (hidden when disallowed) | Planned |
-| 16 | Results | Game | Podium, points banked, print/PDF, links onward | Planned |
+| 14 | Review Answers | Teacher | Each question with its wrong answers, the AI check result and reason; edit, replace or approve | Planned (rules built) |
+| 15 | Join / Lobby | Game | Who is ready | Planned |
+| 16 | Play | Game | Question, four answers, timer, score, rank, power-up bar (only when the class allows) | Planned |
+| 17 | Results | Game | Podium, points banked, print/PDF, links onward | Planned |
 
 The original wireframe's to-do list maps as follows: **Contrast** is done (ACC-2); **See player score / print or PDF** is on Results (Planned); **Avatar selection** is covered by outfits (OUT).
 
@@ -240,11 +266,12 @@ Not yet in the API: create quiz, start game, submit answer, game state (see Q7).
 - **Language:** Python 3 (developed on 3.14; standard library only, no pip packages).
 - **Server:** `http.server.ThreadingHTTPServer`, serves `web/` and the JSON API.
 - **Database:** SQLite file on the Pi (`quizit.db`).
-- **AI:** Ollama on the Pi with `qwen2.5:1.5b`. `quiz/llm.py` is the only file that talks to it. It asks for JSON and validates the reply.
+- **AI:** Ollama on the Pi with `qwen2.5:1.5b`. Every model request goes through `ask_json()` in `quiz/llm.py`, which asks for JSON and validates the reply. Two separate roles use it: the writer (`quiz/llm.py`) and the fact-checker (`quiz/verify.py`, model set by `VERIFIER_MODEL`).
 - **Front end:** plain HTML, CSS and JavaScript (no framework, no build step). Avatars are generated SVG.
 - **Hardware:** Raspberry Pi 3 or 4, served over the classroom network.
 - **Layout:**
-  - Game core: `quiz/game.py`, `question.py`, `player.py`, `inputs.py`, `llm.py`
+  - Game core: `quiz/game.py`, `question.py`, `player.py`, `inputs.py`
+  - AI: `llm.py` (writer), `verify.py` (fact-checker), `text.py` (answer matching)
   - Economy: `powerups.py`, `outfits.py`, `leaderboard.py`
   - Accounts and classes: `auth.py`, `classes.py`, `db.py`
   - Web: `server.py`, `web/`
@@ -252,7 +279,7 @@ Not yet in the API: create quiz, start game, submit answer, game state (see Q7).
 
 ## 11. Non-functional requirements
 
-- **Performance:** front page loads in under 2 s on the classroom LAN. Password hashing (scrypt) is intentionally slow, on the order of a fraction of a second on a laptop and slower on a Pi 3. That is acceptable for login but must be measured on the target Pi. LLM question generation on a Pi is the slowest step (timeout 60 s) and should happen before the game or between questions.
+- **Performance:** front page loads in under 2 s on the classroom LAN. Password hashing (scrypt) is intentionally slow, on the order of a fraction of a second on a laptop and slower on a Pi 3. That is acceptable for login but must be measured on the target Pi. Question preparation is the slowest step: on the development laptop (CPU only, `llama3.2:3b`) writing and checking one question took about 35-45 s (one generation plus three fact-checks). A Pi will be slower, so answers are prepared and reviewed when the quiz is created, never during a live game (VER-10).
 - **Offline:** everything runs without internet once Ollama and the model are installed.
 - **Reliability:** database writes that move points (banking, outfit roll) run in transactions.
 - **Browsers:** current Chrome, Edge, Safari, Firefox on desktop and phone.
@@ -279,35 +306,43 @@ Not yet in the API: create quiz, start game, submit answer, game state (see Q7).
 | Issue | Concern | Mitigation in this design |
 |---|---|---|
 | **Loot-box mechanic** | Random rewards can normalize gambling, especially for minors | Play points only, no purchase path with money, odds and cost shown before rolling, duplicates refunded, cosmetic-only rewards. Whether to keep it for younger audiences is open (Q2). |
-| **Pay-to-win** | Spending points for an advantage rewards the already strong | Rank-based pricing makes leaders pay more; spending reduces in-game score; teachers can turn power-ups off. |
+| **Pay-to-win** | Spending points for an advantage rewards the already strong | Rank-based pricing makes leaders pay more; spending reduces in-game score; power-ups are off by default and a teacher turns them on per class. |
 | **Student data** | A dashboard exposes individual results | Data minimization, transparency notice, class-scoped access, local storage. |
 | **Public comparison** | A global leaderboard can embarrass low scorers | Display names only, ranked by lifetime points. Opt-in or class-only boards are an open option (Q2). |
-| **AI-written answers** | The model can produce a wrong answer that is actually correct, or something inappropriate | Duplicates of the correct answer are filtered. Stronger validation and a host review step are open (Q6). |
+| **AI-written answers** | The model can produce a wrong answer that is actually correct, or something inappropriate | Disguised copies of the correct answer are removed by a fixed rule, a separate AI fact-checks every wrong answer, and a teacher can approve, replace or write answers (section 6.2a). The AI check is a first filter, not a guarantee (see section 14). Content-safety screening of generated text is not built yet. |
 | **Fairness of speed scoring** | Faster devices and connections gain points | Scoring uses server-side timing once web play exists; latency handling is open (Q7). |
 
 ## 14. Testing
 
-- **Automated:** 23 tests (`python -m unittest discover -s tests`). They cover rank pricing and rounding, purchases, 50/50, registration and login rules, role assignment, banking, leaderboard order, outfit roll odds, duplicate refunds, class codes and joining, report scoping, the engine refusing purchases when power-ups are off, and an end-to-end HTTP flow (teacher/student/rival teacher).
+- **Automated:** 47 tests (`python -m unittest discover -s tests`). They cover rank pricing and rounding, purchases, 50/50, registration and login rules, role assignment, banking, leaderboard order, outfit roll odds, duplicate refunds, class codes and joining, report scoping, power-ups off by default (classes, no-class games, and a class overriding a caller), the engine refusing purchases when off, an end-to-end HTTP flow (teacher/student/rival teacher), and the verification rules: answer matching (including a lone "A"), the writer and checker against a fake Ollama server over real HTTP, spares replacing rejects, fail-safe on a down or garbled checker, teacher approve/replace/write, and unverified questions being skipped.
 - **Manual (done):** front page flows in a browser at desktop and 375 px widths, including high contrast and larger text; a scripted console game with power-ups and banking.
-- **Planned:** timing on a real Pi 3/4, LLM answer-quality sampling, a multi-device live game, and an accessibility pass with a screen reader.
+- **Real-model check (2026-09-25):** `llama3.2:3b` was used for both writing and checking (separate calls), CPU only, on 4 questions. Results:
+  1. All 4 questions came out `verified`, and the checker rejected none of the 12 candidates.
+  2. One false pass: for "Name a prime number between 10 and 14" (correct: 11) the writer offered "thirteen", which is also a correct answer, and the checker passed it with a wrong reason ("13 is not between 10 and 14").
+  3. Two candidates were implausible near-misses ("twelve and a half", "ten nine"). Not unsafe, but they don't fool anyone.
+  4. About 35-45 s per question.
+
+  This is a small sample and a small model, so treat it as a warning and not a measurement. It supports keeping teacher review available, and turning `REQUIRE_TEACHER_REVIEW` on for open-ended questions ("name a...", numbers, lists), where more than one answer can be right (Q15).
+- **Planned:** timing on a real Pi 3/4, a larger answer-quality sample with the model the Pi will actually run, a multi-device live game, and an accessibility pass with a screen reader.
 
 ## 15. Phasing
 
 | Phase | Content | Exit criterion |
 |---|---|---|
-| **1: Foundation (done)** | Front page, accounts, points economy, classes backend, wireframes, this PRD | 23 tests pass; wireframe reviewed |
-| **2: Playable demo** | Split landing/Student Home/Teacher Home; Lobby, Play, Results over the web; Create Quiz; Profile and Outfit Shop; Class Dashboard and Settings | A class of 3+ can play a full game on a Pi and the teacher sees the report |
+| **1: Foundation (done)** | Front page, accounts, points economy, classes backend, answer verification rules, wireframes, this PRD | 47 tests pass; scope approved |
+| **2: Playable demo** | Split landing/Student Home/Teacher Home; Lobby, Play, Results over the web; Create Quiz; Profile and Outfit Shop; Class Dashboard and Settings; Review Answers | A class of 3+ can play a full game on a Pi and the teacher sees the report |
 | **3: Hardening and reach** | Hosted leaderboard sync, teacher verification, HTTPS, rate limiting, analytics | Needed only for a real deployment |
 
-No calendar dates are set here because the course's deadlines for this project have not been confirmed (see Q11).
+Deadlines are not tracked in this document (decision, section 18.1).
 
 ## 16. Risks
 
 | Risk | Likelihood | Impact | Response |
 |---|---|---|---|
 | Web multiplayer needs a game-state layer that doesn't exist yet | High | High | Design in Phase 2 before screens; see Q7. Polling is the simplest option. |
-| LLM is slow or unavailable on a Pi 3 | Medium | High | Pre-generate answers when the quiz is created; add a fallback (Q6) |
-| LLM writes a "wrong" answer that is correct | Medium | Medium | Validation and a host review step |
+| LLM is slow or unavailable on a Pi 3 | Medium | High | Prepare answers when the quiz is created; an unavailable model sends the question to teacher review, and teachers can write answers by hand (both built) |
+| A "wrong" answer is actually correct and gets past the AI check (seen once in testing) | Medium | Medium | Separate checker plus teacher review; `REQUIRE_TEACHER_REVIEW` for open-ended questions (Q15) |
+| A Pi 3 cannot hold a writer model and a different checker model at once | Medium | Medium | Same model with a separate prompt (tested); a second model only where memory allows (Q16) |
 | Scope is large for the course timeline | High | Medium | Phase 2 has a clear cut order: drop the dashboard, then outfits, before the core game |
 | Instructor disapproves of scope or the loot-box mechanic | Medium | Medium | Get approval first; the outfit roll can be replaced by a fixed-price shop |
 | Student-data handling questioned | Low | High | Data minimization, notice and class scoping are already built |
@@ -316,28 +351,40 @@ No calendar dates are set here because the course's deadlines for this project h
 
 - **Working in a browser:** front page (join code box, How to Play, live leaderboard, login/sign-up, account chip, text size, high contrast).
 - **Working via console and tests only:** the full game with power-ups and banking.
-- **Backend done, no screens:** classes, teacher report and CSV, power-up switch, outfit roll and equip.
+- **Backend done, no screens:** classes, teacher report and CSV, power-up switch (off by default), outfit roll and equip, answer verification and review rules.
 - **Not started:** web game (lobby, play, results), create quiz, homes, dashboard, shop, PDF export.
-- **Known gaps:** the difficulty setting (1-5) and the Volume/Vibrations settings are wireframed but have no effect yet, and there is no LLM fallback.
+- **Known gaps:** the difficulty setting (1-5) and the Volume/Vibrations settings are wireframed but have no effect yet, and the Review Answers screen and its API do not exist yet, so verification only runs in the engine and console game.
 
 ---
 
-## 18. Open questions
+## 18. Decisions and open questions
 
-Questions that came up while writing this PRD. Each has the assumption I used so work could continue. Please confirm or correct.
+### 18.1 Decided
+
+| # | Decision | Date | Effect |
+|---|---|---|---|
+| **Q1** | The instructor approved the added scope (accounts, points, outfits, teacher features) and the web interface | 2026-09-25 | Phase 2 proceeds |
+| **D1** | The instructor said to keep the added features off by default. Applied to power-ups. Whether it also covers the outfit roll and the public leaderboard is Q14 | 2026-09-25 | POW-4; new classes start with power-ups off |
+| **Q6** | Wrong answers must be verified before use, by the teacher or by a separate AI | 2026-09-25 | Section 6.2a; Review Answers screen |
+| **Q11** | Deadlines are not a concern for this document | 2026-09-25 | Phasing has no dates |
+
+### 18.2 Still open
+
+Each has the assumption used so work could continue. Please confirm or correct.
 
 | # | Question | Assumption used | Affects |
 |---|---|---|---|
-| **Q1** | Does the instructor approve the added scope (accounts, points, outfits, teacher dashboard) and a web-based interface instead of a screen on the Pi? | Approved in principle for a class demo, pending her answer | Everything in Phase 2 |
 | **Q2** | Who is the audience: college or K-12? Should the outfit roll and public leaderboard exist for minors, or be opt-in or class-only? | College-level demo; roll and global board kept as designed | Section 13, PTS-4, OUT |
-| **Q3** | What must the "data collected and analyzed" requirement (Likert, assistant data, notes, four records a week) look like for this project? Should QuizIt itself log any research data, or is that separate lab notes? | Separate from the app; the teacher report is not the course data | Sections 3, 12 |
+| **Q3** | **Still unknown.** What must the "data collected and analyzed" requirement (Likert, assistant data, notes, four records a week) look like for this project? Should QuizIt itself log any research data, or is that separate lab notes? Needs the instructor. | Separate from the app; the teacher report is not the course data | Sections 3, 12 |
 | **Q4** | How should a teacher be verified? | Self-selected at sign-up for the demo | Section 12 |
 | **Q5** | Should "global" mean one Pi, or shared across Pis via a hosted service? | One Pi for the demo; hosted sync in Phase 3 | PTS-4 |
-| **Q6** | What should happen if the LLM is down, too slow, or writes a wrong answer that is actually correct? Today the question fails to build and there is no fallback. | Add a fallback (host-typed wrong answers) and a host review step in Phase 2 | GAME-2, GAME-4, risks |
-| **Q7** | How should live multiplayer work over the web? The current engine asks players one after another in a console. Real play needs many players answering at once with a shared timer and server-side timing. | Server-held game state with browser polling (no extra libraries), a game code per session | Screens 14-16, section 9 |
+| **Q7** | How should live multiplayer work over the web? The current engine asks players one after another in a console. Real play needs many players answering at once with a shared timer and server-side timing. | Server-held game state with browser polling (no extra libraries), a game code per session | Screens 15-17, section 9 |
 | **Q8** | Do banked points and outfits follow a student across classes, and should class results ever appear on the global board? | Points and outfits belong to the account; class games count toward the global board | PTS, CLS |
 | **Q9** | Should a game launched by a teacher always belong to one class (so results appear in that class's report)? | Yes. Guest and no-class games are not in any report | CLS-5, PTS-2 |
 | **Q10** | What do the wireframe's Difficulty (1-5), Volume and Vibrations settings do on the web? | Difficulty steers the LLM prompt and question ordering; Volume is sound effects; Vibrations uses the phone vibrate feature where available. All three are deferred past the core game. | Screen 11, section 17 |
-| **Q11** | What are the deadlines and deliverables for this project (proposal, PFD, development plan, final demo)? | Unknown, so phases have no dates | Section 15 |
 | **Q12** | Should the old Admin Panel remain a separate screen, or stay folded into Teacher Home and Class Settings as in the current flowchart? | Folded in; the Pi owner reaches Manage Users from Teacher Home | Screens 9, 12 |
 | **Q13** | May the product name be QuizIt, or should the repo name TestIt / PiQuiz be used? | QuizIt in the UI, TestIt as the repo name | Branding |
+| **Q14** | The instructor said "keep them off as default". Does that mean power-ups only, or also the outfit roll and the public leaderboard? | Power-ups only. If the roll and board should also start off, each gets a class or account setting using the same pattern as POW-4 | POW-4, OUT, PTS-4 |
+| **Q15** | Should teacher approval always be required (`REQUIRE_TEACHER_REVIEW` on) given the real-model results in section 14? | Off, so an AI pass alone is enough. Recommendation: turn it on, at least for open-ended questions where several answers can be right | VER-9, risks |
+| **Q16** | Should the fact-checker use a different model from the writer? Two models at once may not fit in a Pi 3's memory. | Same model, separate call and prompt (tested). A different model is one config line where memory allows | VER-4 |
+| **Q17** | When a teacher launches a game that still has questions needing review, what should happen? | Those questions are skipped with a message, and the launch screen warns "N questions need review" | GAME-4, screen 15 |

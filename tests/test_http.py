@@ -74,6 +74,9 @@ class ClassApiTests(unittest.TestCase):
         self.assertEqual(rival.call("POST", "/api/classes/powerups",
                                     {"id": cid, "enabled": False})[0], 400)
 
+        # power-ups start off for a new class
+        self.assertFalse(teacher.call("GET", "/api/classes")[1]["classes"][0]["powerups_enabled"])
+
         # teacher report + csv + switch
         uid = self.conn.execute("SELECT id FROM users WHERE name='stud_a'").fetchone()[0]
         leaderboard.bank_score(self.conn, uid, 700, cid)
@@ -84,9 +87,9 @@ class ClassApiTests(unittest.TestCase):
         self.assertEqual(teacher.call("POST", "/api/classes/powerups",
                                       {"id": cid, "enabled": "false"})[0], 400)  # must be a real bool
         self.assertEqual(teacher.call("POST", "/api/classes/powerups",
-                                      {"id": cid, "enabled": False})[0], 200)
+                                      {"id": cid, "enabled": True})[0], 200)
         st, mine = stud.call("GET", "/api/classes")
-        self.assertFalse(mine["classes"][0]["powerups_enabled"])
+        self.assertTrue(mine["classes"][0]["powerups_enabled"])
         self.assertNotIn("code", mine["classes"][0])   # students never get the code list
 
 

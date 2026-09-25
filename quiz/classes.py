@@ -6,6 +6,8 @@ import secrets
 import sqlite3
 import time
 
+from . import config
+
 # No 0/O/1/I so a code read aloud or off a board can't be mistyped.
 CODE_CHARS = "ACDEFGHJKLMNPQRTUVWXY346789"
 
@@ -39,9 +41,10 @@ def create_class(conn, teacher, name):
         try:
             with conn:
                 cur = conn.execute(
-                    "INSERT INTO classes (teacher_id, name, code, created) "
-                    "VALUES (?, ?, ?, ?)",
-                    (teacher["id"], name, _new_code(name), time.time()))
+                    "INSERT INTO classes (teacher_id, name, code, "
+                    "powerups_enabled, created) VALUES (?, ?, ?, ?, ?)",
+                    (teacher["id"], name, _new_code(name),
+                     int(config.POWERUPS_DEFAULT), time.time()))
             return get_class(conn, cur.lastrowid)
         except sqlite3.IntegrityError:
             continue   # code collision, roll a new one
@@ -115,10 +118,9 @@ def set_powerups(conn, user, class_id, enabled):
 
 
 def powerups_enabled(conn, class_id):
-    if class_id is None:
-        return True
-    row = get_class(conn, class_id)
-    return bool(row["powerups_enabled"]) if row else True
+    """A class's setting. Unknown or no class means the default (off)."""
+    row = get_class(conn, class_id) if class_id is not None else None
+    return bool(row["powerups_enabled"]) if row else config.POWERUPS_DEFAULT
 
 
 def report(conn, user, class_id):

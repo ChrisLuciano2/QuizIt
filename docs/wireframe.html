@@ -48,11 +48,11 @@
   body.sheet .sheet-title { display: block; }
   .sheet-title { display: none; grid-column: 1 / -1; font-size: 1.5rem; font-weight: 800; }
   .sheet-title small { font-weight: 400; font-size: 1rem; color: #444; margin-left: 12px; }
-  body.no-powerups .powerbar { display: none; }
+  body.no-powerups:not(.sheet) .powerbar { display: none; }
   body:not(.no-powerups):not(.sheet) .powerbar-off { display: none; }
 </style>
 </head>
-<body>
+<body class="no-powerups">
 <header><b>QuizIt clickable wireframe</b><span>Low fidelity. Click the boxes to follow the flow, or use the list. Gold NEW = added in this revision.</span></header>
 <div class="layout">
 <nav id="nav" aria-label="Screens"></nav>
@@ -75,8 +75,8 @@
   <h2>How to Play</h2>
   <div class="body">
     <div class="box">1. Join with the host's 6-character code</div>
-    <div class="box">2. Answer before the timer ends. Three answers are AI-written near-misses.</div>
-    <div class="box">3. Spend points on power-ups (cheaper when you trail), if your teacher allows them<br>50/50 · Time freeze · Double points</div>
+    <div class="box">2. Answer before the timer ends. Three answers are AI-written near-misses that a second AI has fact-checked.</div>
+    <div class="box">3. If your teacher turns power-ups on (off by default), spend points on them; cheaper when you trail<br>50/50 · Time freeze · Double points</div>
     <div class="box">4. Bank points to your account. Roll for outfits.</div>
     <button class="box btn" data-go="start">Got it</button>
   </div>
@@ -170,7 +170,7 @@
 <section class="frame" id="dash" data-title="Class Dashboard" data-group="Teacher" data-new>
   <h2>Class Dashboard · Math 101</h2>
   <div class="body" style="max-width:640px">
-    <div class="box">Class code: <b>MAT-4KQ</b> · 24 students · Power-ups: <b>On</b></div>
+    <div class="box">Class code: <b>MAT-4KQ</b> · 24 students · Power-ups: <b>Off</b> (default)</div>
     <table>
       <tr><th>Student</th><th>Games</th><th>Total</th><th>Best</th></tr>
       <tr><td>sam</td><td>3</td><td>4,200</td><td>1,800</td></tr>
@@ -189,13 +189,13 @@
 <section class="frame" id="settings" data-title="Class Settings" data-group="Teacher" data-new>
   <h2>Class Settings · Math 101</h2>
   <div class="body">
-    <label class="switch box"><input type="checkbox" id="pu-switch" checked> Allow power-ups in this class's games</label>
+    <label class="switch box"><input type="checkbox" id="pu-switch"> Allow power-ups in this class's games (off by default)</label>
     <div class="box">Difficulty: 1 2 3 4 5</div>
     <div class="box">Timer (sec): 10 20 30 60</div>
     <div class="box">Volume: Low Med High &nbsp; Vibrations: Off On</div>
     <div class="box">Text size: Aa Aa Aa &nbsp; High contrast: Off On</div>
     <button class="box btn" data-go="users">Roster: add / remove students</button>
-    <p class="note">Try the switch, then open Play: the power-up bar disappears when it is off.</p>
+    <p class="note">Power-ups start OFF for every new class. Tick the box, then open Play to see the power-up bar appear.</p>
     <button class="box btn" data-go="play">Preview Play screen</button>
     <button class="box btn" data-go="teacher">Back</button>
   </div>
@@ -218,8 +218,21 @@
   <h2>Create Quiz</h2>
   <div class="body">
     <div class="box">Topic</div><div class="box">Difficulty</div><div class="box"># of Players</div>
-    <div class="box">AI near-miss answers: On</div>
-    <button class="box btn" data-go="play">Start</button>
+    <div class="box">AI near-miss answers: On (second AI fact-checks them)</div>
+    <button class="box btn" data-go="review">Generate and review answers</button>
+  </div>
+</section>
+
+<section class="frame" id="review" data-title="Review Answers" data-group="Teacher" data-new>
+  <h2>Review Answers</h2>
+  <div class="body">
+    <div class="box"><b>Q1:</b> What is the capital of France?<br>Correct: <b>Paris</b></div>
+    <div class="box">Lyon &nbsp; <b>AI check: pass</b><br>Nice &nbsp; <b>AI check: pass</b><br>Lille &nbsp; <b>AI check: pass</b></div>
+    <div class="box"><b>Q2:</b> Which planet is the Red Planet?<br>Correct: <b>Mars</b><br>The Red Planet &nbsp; <b>FLAGGED: same as correct</b></div>
+    <div class="row"><span class="box">Edit</span><span class="box">Replace with my own</span></div>
+    <p class="note">A question can be played once the AI check passes or you approve it. If the AI is unavailable, the question waits for you.</p>
+    <button class="box btn" data-go="lobby">Approve and continue</button>
+    <button class="box btn" data-go="create">Back</button>
   </div>
 </section>
 
@@ -247,7 +260,7 @@
     </div>
     <p class="note powerbar">Buying reduces your in-game score. After 50/50, two answers are greyed out.</p>
     <div class="grid2 powerbar"><div class="box dim">Ans B</div><div class="box dim">Ans D</div></div>
-    <p class="note powerbar-off">Power-ups are turned off for this class. The bar is hidden and purchases are refused by the game engine.</p>
+    <p class="note powerbar-off">Power-ups are off for this class (the default). The bar is hidden and purchases are refused by the game engine.</p>
   </div>
 </section>
 

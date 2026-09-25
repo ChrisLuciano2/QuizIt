@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS classes (
     teacher_id INTEGER NOT NULL REFERENCES users(id),
     name TEXT NOT NULL,
     code TEXT NOT NULL UNIQUE,
-    powerups_enabled INTEGER NOT NULL DEFAULT 1,
+    powerups_enabled INTEGER NOT NULL DEFAULT 0,   -- off until a teacher turns it on
     created REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS class_members (

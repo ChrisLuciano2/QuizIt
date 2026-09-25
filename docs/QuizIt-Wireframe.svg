@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 2040" width="1800" height="2040" font-family="Segoe UI, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 2120" width="1800" height="2120" font-family="Segoe UI, Arial, sans-serif">
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#111"/></marker></defs>
-<rect width="1800" height="2040" fill="#fff"/>
+<rect width="1800" height="2120" fill="#fff"/>
 <rect x="750" y="30" width="300" height="210" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
 <path d="M750 80V42a12 12 0 0 1 12-12H1038a12 12 0 0 1 12 12V80z" fill="#522498"/>
 <text x="900.0" y="63" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Start Screen (before login)</text>
@@ -109,13 +109,13 @@
 <rect x="896" y="1124" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
 <text x="1007.0" y="1143" text-anchor="middle" font-size="14">Export CSV / print</text>
 <rect x="896" y="1158" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
-<text x="1007.0" y="1177" text-anchor="middle" font-size="14">Power-ups:  On | Off</text>
+<text x="1007.0" y="1177" text-anchor="middle" font-size="14">Power-ups: Off (default) | On</text>
 <rect x="1078" y="948" width="52" height="24" rx="12" fill="#f5c542" stroke="#111" stroke-width="1.5"/><text x="1104" y="965" text-anchor="middle" font-size="12" font-weight="800">NEW</text>
 <rect x="1166" y="960" width="250" height="244" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
 <path d="M1166 1010V972a12 12 0 0 1 12-12H1404a12 12 0 0 1 12 12V1010z" fill="#522498"/>
 <text x="1291.0" y="993" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Class Settings</text>
 <rect x="1180" y="1022" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
-<text x="1291.0" y="1041" text-anchor="middle" font-size="14">Power-ups On / Off</text>
+<text x="1291.0" y="1041" text-anchor="middle" font-size="14">Power-ups: Off (default) / On</text>
 <rect x="1180" y="1056" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
 <text x="1291.0" y="1075" text-anchor="middle" font-size="14">Difficulty 1 2 3 4 5</text>
 <rect x="1180" y="1090" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
@@ -172,6 +172,18 @@
 <text x="1007.0" y="1459" text-anchor="middle" font-size="14">Ans C          Ans D</text>
 <rect x="896" y="1474" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
 <text x="1007.0" y="1493" text-anchor="middle" font-size="14">Timer + score + rank</text>
+<rect x="1450" y="1310" width="250" height="210" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M1450 1360V1322a12 12 0 0 1 12-12H1688a12 12 0 0 1 12 12V1360z" fill="#522498"/>
+<text x="1575.0" y="1343" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Review Answers</text>
+<rect x="1464" y="1372" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1575.0" y="1391" text-anchor="middle" font-size="14">Q1: Paris + 3 wrong answers</text>
+<rect x="1464" y="1406" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1575.0" y="1425" text-anchor="middle" font-size="14">AI check: pass / flagged</text>
+<rect x="1464" y="1440" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1575.0" y="1459" text-anchor="middle" font-size="14">Teacher: edit / approve</text>
+<rect x="1464" y="1474" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
+<text x="1575.0" y="1493" text-anchor="middle" font-size="14">Plays only if checked/approved</text>
+<rect x="1646" y="1298" width="52" height="24" rx="12" fill="#f5c542" stroke="#111" stroke-width="1.5"/><text x="1672" y="1315" text-anchor="middle" font-size="12" font-weight="800">NEW</text>
 <rect x="1166" y="1310" width="250" height="210" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
 <path d="M1166 1360V1322a12 12 0 0 1 12-12H1404a12 12 0 0 1 12 12V1360z" fill="#522498"/>
 <text x="1291.0" y="1343" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">Power-up Bar</text>
@@ -182,7 +194,7 @@
 <rect x="1180" y="1440" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
 <text x="1291.0" y="1459" text-anchor="middle" font-size="14">Double points  150 - 380</text>
 <rect x="1180" y="1474" width="222" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/>
-<text x="1291.0" y="1493" text-anchor="middle" font-size="14">Hidden if teacher turns off</text>
+<text x="1291.0" y="1493" text-anchor="middle" font-size="14">Off unless teacher turns on</text>
 <rect x="1362" y="1298" width="52" height="24" rx="12" fill="#f5c542" stroke="#111" stroke-width="1.5"/><text x="1388" y="1315" text-anchor="middle" font-size="12" font-weight="800">NEW</text>
 <rect x="882" y="1640" width="250" height="176" rx="12" fill="#fff" stroke="#111" stroke-width="2.5"/>
 <path d="M882 1690V1652a12 12 0 0 1 12-12H1120a12 12 0 0 1 12 12V1690z" fill="#522498"/>
@@ -215,7 +227,9 @@
 <path d="M1166 762 L760 762 L760 1310" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
 <text x="880" y="754.0" font-size="14" font-style="italic" fill="#333">Launch live game</text>
 <path d="M848 1415 L882 1415" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
-<path d="M1575 1170 L1575 1255 L1047 1255 L1047 1310" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M1575 1170 L1575 1310" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<path d="M1575 1520 L1575 1580 L1092 1580 L1092 1520" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
+<text x="1330" y="1600" font-size="14" font-style="italic" fill="#333">Only verified or approved questions play</text>
 <path d="M1166 1415 L1138 1415" fill="none" stroke="#111" stroke-width="2.2" marker-end="url(#a)"/>
 <text x="1166" y="1546" font-size="14" font-style="italic" fill="#333">buy before each question</text>
 <text x="608" y="1546" font-size="14" font-style="italic" fill="#333">Guests join here with a code</text>
@@ -228,5 +242,6 @@
 <text x="30" y="1914" font-size="15">Points: in-game score is spent on power-ups. The ending score is banked to your account and ranks you globally.</text>
 <text x="30" y="1938" font-size="15">Outfit rolls use banked points only and never real money. Contrast and text size are available on every screen.</text>
 <text x="30" y="1962" font-size="15">Teachers see only their own classes. Students are shown what their teacher can see before they join.</text>
-<text x="30" y="1986" font-size="15">A teacher can switch power-ups off per class; the game engine then refuses purchases.</text>
+<text x="30" y="1986" font-size="15">Power-ups are OFF by default. A teacher turns them on per class; while off, the game engine refuses purchases.</text>
+<text x="30" y="2010" font-size="15">Wrong answers must pass an AI fact-check (a separate model call) or be approved by the teacher before a question can be played.</text>
 </svg>

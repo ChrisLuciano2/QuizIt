@@ -1,4 +1,5 @@
-from quiz import ConsoleInput, Game, Player, Question, WrongAnswerGenerator
+from quiz import (AnswerVerifier, ConsoleInput, Game, Player, Question,
+                  WrongAnswerGenerator)
 
 questions = [
     Question("What is the capital of France?", "Paris"),
@@ -6,4 +7,7 @@ questions = [
 ]
 players = [Player("Chris"), Player("Sam")]
 
-Game(questions, players, WrongAnswerGenerator(), ConsoleInput()).run()
+# Wrong answers are written by one model call and fact-checked by a second.
+# Power-ups are off by default; the demo turns them on to show them.
+Game(questions, players, WrongAnswerGenerator(), ConsoleInput(),
+     verifier=AnswerVerifier(), powerups_enabled=True).run()

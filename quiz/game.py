@@ -8,15 +8,22 @@ FREEZE_SECONDS = 5
 
 class Game:
     def __init__(self, questions, players, generator, input_source, conn=None,
-                 class_id=None):
+                 class_id=None, verifier=None, powerups_enabled=None):
         self.questions = questions
         self.players = players
         self.generator = generator
         self.input = input_source
         self.conn = conn   # optional: bank scores into logged-in accounts
         self.class_id = class_id
-        self.powerups_enabled = (classes.powerups_enabled(conn, class_id)
-                                 if conn else True)
+        self.verifier = verifier   # separate AI that fact-checks wrong answers
+        # A class decides for its own games. Anything else uses the default (off),
+        # unless the caller says otherwise (the console demo does).
+        if class_id is not None and conn:
+            self.powerups_enabled = classes.powerups_enabled(conn, class_id)
+        elif powerups_enabled is not None:
+            self.powerups_enabled = powerups_enabled
+        else:
+            self.powerups_enabled = config.POWERUPS_DEFAULT
 
     def points(self, question, elapsed, allowed=None):
         """Faster correct answers earn more, up to MAX_POINTS."""
@@ -39,8 +46,16 @@ class Game:
             except ValueError as e:
                 print(f"  {player.name}: {e}")
 
+    def prepare(self, question):
+        """Build the question's answers and check them. True if it may be played."""
+        if question.status == "draft":
+            question.build(self.generator, self.verifier)
+        return question.playable()
+
     def play_question(self, question):
-        question.build(self.generator)
+        if not self.prepare(question):
+            print(f"\nSkipped (answers not verified): {question.text}")
+            return False
         print(f"\n{question.text}")
         for player in self.players:
             self.shop(player)
@@ -63,6 +78,7 @@ class Game:
             else:
                 print(f"  {player.name}: wrong")
             player.active.clear()
+        return True
 
     def run(self):
         for question in self.questions:
