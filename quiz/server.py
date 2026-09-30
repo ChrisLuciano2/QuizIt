@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import auth, classes, config, db, leaderboard, outfits, powerups
+from . import auth, classes, config, db, leaderboard, live, outfits, powerups
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 COOKIE = "quizit_session"
@@ -91,6 +91,14 @@ def make_handler(conn):
                     "max_mult": config.PRICE_MAX_MULT})
             if path.startswith("/api/classes"):
                 return self.class_get(path)
+            if path == "/api/live/state":
+                code = parse_qs(urlparse(self.path).query).get("code", [""])[0]
+                try:
+                    return self.send_json(200, live.state(code))
+                except live.LiveError as e:
+                    return self.send_json(400, {"error": str(e)})
+            if path == "/api/live/host-info":
+                return self.send_json(200, live.host_info())
             self.serve_static(path)
 
         def class_get(self, path):
@@ -136,6 +144,9 @@ def make_handler(conn):
                         auth.end_session(conn, self.token())
                     return self.send_json(200, {"ok": True},
                                           self.session_cookie("", 0))
+                if path in ("/api/live/host", "/api/live/join",
+                           "/api/live/avatar", "/api/live/end"):
+                    return self.live_post(path, body)
                 row = self.user()
                 if not row:
                     return self.send_json(401, {"error": "Log in first."})
@@ -162,6 +173,24 @@ def make_handler(conn):
                 return self.send_json(200, {**result,
                                             "user": public_user(conn, fresh)})
             except (auth.AuthError, classes.ClassError, ValueError) as e:
+                self.send_json(400, {"error": str(e)})
+
+        def live_post(self, path, body):
+            """Guest-facing live lobby: no account needed to host or join."""
+            try:
+                if path == "/api/live/host":
+                    return self.send_json(200, live.host_new())
+                if path == "/api/live/join":
+                    return self.send_json(
+                        200, live.join(body.get("code"), body.get("name")))
+                if path == "/api/live/avatar":
+                    return self.send_json(200, live.set_avatar(
+                        body.get("code"), body.get("player_token"),
+                        body.get("outfit")))
+                if path == "/api/live/end":
+                    return self.send_json(200, live.end_game(
+                        body.get("code"), body.get("host_token")))
+            except live.LiveError as e:
                 self.send_json(400, {"error": str(e)})
 
         def serve_static(self, path):

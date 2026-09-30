@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuizIt — Host</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="logo" href="/" aria-label="QuizIt home">
+    <span class="logo-mark" aria-hidden="true">?</span>QuizIt
+  </a>
+  <span class="live" id="host-status">Starting…</span>
+</header>
+
+<main id="main" class="host-main">
+
+  <section id="lobby-view" class="hero-copy host-panel" hidden>
+    <p class="eyebrow">Host screen</p>
+    <h1 id="join-title">Join this game</h1>
+
+    <div class="connect-row">
+      <div class="qr-box">
+        <div id="qr"></div>
+        <p class="hint">Scan with a phone camera</p>
+      </div>
+      <div class="code-box">
+        <p class="hint">Or go to</p>
+        <p class="join-url" id="join-url">…</p>
+        <p class="hint">and enter code</p>
+        <p class="big-code" id="big-code">------</p>
+      </div>
+    </div>
+
+    <h2 class="players-title">Players joined (<span id="player-count">0</span>)</h2>
+    <ul class="rows" id="player-rows">
+      <li class="empty">Waiting for players to join…</li>
+    </ul>
+
+    <div class="actions">
+      <button class="btn primary" type="button" id="end-btn" disabled>End game &amp; show results</button>
+    </div>
+    <p class="hint">Play (question rounds) is still in progress — ending now shows a results screen from whoever has joined.</p>
+  </section>
+
+  <section id="results-view" class="hero-copy host-panel" hidden>
+    <p class="eyebrow">Game over</p>
+    <h1>Final Results</h1>
+    <ol class="podium" id="podium"></ol>
+    <div class="actions">
+      <a class="btn primary" href="host.html">Host another game</a>
+      <a class="btn ghost" href="/">Back to QuizIt</a>
+    </div>
+  </section>
+
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="vendor/qrcode.js"></script>
+<script src="avatar.js"></script>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+let outfits = {}, code = null, hostToken = null, ended = false;
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  return data;
+}
+
+function playerRow(p) {
+  const li = document.createElement("li");
+  li.className = "player-row";
+  li.append(drawAvatar(p.outfit, outfits, "sm"));
+  const span = document.createElement("span");
+  span.className = "nm";
+  span.textContent = p.name;
+  li.append(span);
+  return li;
+}
+
+function renderPlayers(players) {
+  $("#player-count").textContent = players.length;
+  const list = $("#player-rows");
+  list.replaceChildren();
+  if (!players.length) {
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = "Waiting for players to join…";
+    list.append(li);
+  } else {
+    players.forEach((p) => list.append(playerRow(p)));
+  }
+  $("#end-btn").disabled = players.length === 0;
+}
+
+function renderResults(results) {
+  $("#lobby-view").hidden = true;
+  $("#results-view").hidden = false;
+  const podium = $("#podium");
+  podium.replaceChildren();
+  results.forEach((p) => {
+    const li = document.createElement("li");
+    li.className = "podium-row";
+    li.append(drawAvatar(p.outfit, outfits, "sm"));
+    const nm = document.createElement("span");
+    nm.className = "nm";
+    nm.textContent = `${p.rank}. ${p.name}`;
+    const pt = document.createElement("span");
+    pt.className = "pt";
+    pt.textContent = p.score;
+    li.append(nm, pt);
+    podium.append(li);
+  });
+}
+
+async function poll() {
+  if (ended) return;
+  try {
+    const st = await (await fetch(`/api/live/state?code=${code}`)).json();
+    if (st.error) throw new Error(st.error);
+    if (st.status === "ended") {
+      ended = true;
+      renderResults(st.results);
+      return;
+    }
+    renderPlayers(st.players);
+    $("#host-status").textContent = "Live";
+  } catch (e) {
+    $("#host-status").textContent = "Reconnecting…";
+  }
+  setTimeout(poll, 1500);
+}
+
+$("#end-btn").addEventListener("click", async () => {
+  try {
+    const st = await api("/api/live/end", { code, host_token: hostToken });
+    ended = true;
+    renderResults(st.results);
+  } catch (e) {
+    alert(e.message);
+  }
+});
+
+(async function init() {
+  try {
+    const [o, host, info] = await Promise.all([
+      fetch("/api/outfits").then((r) => r.json()),
+      api("/api/live/host", {}),
+      fetch("/api/live/host-info").then((r) => r.json()),
+    ]);
+    outfits = o.outfits;
+    code = host.code;
+    hostToken = host.host_token;
+    const url = `http://${info.ip}:${info.port}/join.html?code=${code}`;
+    $("#big-code").textContent = code;
+    $("#join-url").textContent = `${info.ip}:${info.port}/join.html`;
+    new QRCode($("#qr"), { text: url, width: 176, height: 176,
+      colorDark: "#111111", colorLight: "#ffffff" });
+    $("#lobby-view").hidden = false;
+    poll();
+  } catch (e) {
+    $("#host-status").textContent = "Could not start a lobby.";
+    alert(e.message);
+  }
+})();
+</script>
+</body>
+</html>

@@ -45,24 +45,7 @@ function toast(msg) {
 
 /* ---------- avatar (SVG built from the outfit catalog) ---------- */
 function avatar(outfitId, cls = "") {
-  const o = state.outfits[outfitId] || { shirt: "#522498", hat: null };
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 40 40");
-  svg.setAttribute("class", `avatar ${cls}`);
-  svg.setAttribute("aria-hidden", "true");
-  const hats = {
-    cap: '<path d="M10 14a10 8 0 0 1 20 0z" fill="#522498" stroke="#fff" stroke-width="1"/><rect x="18" y="13" width="17" height="3" rx="1.5" fill="#522498" stroke="#fff" stroke-width="1"/>',
-    grad: '<path d="M4 11l16-6 16 6-16 6z" fill="#111" stroke="#fff" stroke-width="1"/><path d="M12 15v4c0 2 16 2 16 0v-4" fill="#111" stroke="#fff" stroke-width="1"/>',
-    crown: '<path d="M10 15l2-9 5 5 3-7 3 7 5-5 2 9z" fill="#f5c542" stroke="#8a6a00" stroke-width="1"/>',
-  };
-  svg.innerHTML =
-    `<path d="M4 40c0-9 7-13 16-13s16 4 16 13z" fill="${o.shirt}" stroke="#fff" stroke-width="1"/>` +
-    '<circle cx="20" cy="17" r="8" fill="#f1c9a5"/>' +
-    '<circle cx="17" cy="17" r="1.2" fill="#111"/><circle cx="23" cy="17" r="1.2" fill="#111"/>' +
-    '<path d="M16.5 21c2 2 5 2 7 0" stroke="#111" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
-    (o.hat ? hats[o.hat] : "");
-  return svg;
+  return drawAvatar(outfitId, state.outfits, cls);
 }
 
 /* ---------- account area ---------- */
@@ -178,11 +161,13 @@ $("#join-form").addEventListener("submit", (e) => {
     return;
   }
   $("#code-hint").textContent = "Ask your host for the 6-character code.";
-  toast(`Lobby screen isn't built yet. Code ${code} noted.`);
+  location.href = `join.html?code=${encodeURIComponent(code)}`;
 });
 
-document.querySelectorAll("[data-go]").forEach((b) =>
-  b.addEventListener("click", () => toast("That screen is coming in the next build.")));
+document.querySelectorAll("[data-go]").forEach((b) => {
+  if (b.dataset.go === "host") return;              // real link, not a placeholder
+  b.addEventListener("click", () => toast("That screen is coming in the next build."));
+});
 
 /* ---------- how to play ---------- */
 async function loadHow() {

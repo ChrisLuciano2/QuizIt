@@ -1,4 +1,6 @@
 """Settings in one place."""
+import os
+
 OLLAMA_URL = "http://localhost:11434/api/generate"
 MODEL = "qwen2.5:1.5b"
 LLM_TIMEOUT = 60
@@ -9,7 +11,7 @@ NUM_WRONG_ANSWERS = 3
 # Accounts, points and the shop
 DB_PATH = "quizit.db"
 SESSION_DAYS = 14
-PORT = 8000
+PORT = int(os.environ.get("QUIZIT_PORT", 8000))  # override if 8000 is taken
 GACHA_COST = 500
 POWERUP_BASE_PRICES = {"fifty_fifty": 150, "time_freeze": 100, "double_points": 250}
 PRICE_MIN_MULT = 0.6   # last place pays 60% of base

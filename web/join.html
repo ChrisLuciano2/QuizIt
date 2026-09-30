@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuizIt — Join</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="logo" href="/" aria-label="QuizIt home">
+    <span class="logo-mark" aria-hidden="true">?</span>QuizIt
+  </a>
+</header>
+
+<main id="main" class="host-main">
+
+  <form id="code-view" class="hero-copy host-panel" novalidate>
+    <p class="eyebrow">Join a game</p>
+    <h1>Enter the game code</h1>
+    <label for="code">Game code</label>
+    <div class="join-row">
+      <input id="code" inputmode="text" autocomplete="off" autocapitalize="characters"
+             spellcheck="false" maxlength="6" placeholder="ABC123">
+    </div>
+    <label for="name">Your name</label>
+    <div class="join-row"><input id="name" maxlength="16" autocomplete="off" placeholder="How you'll show up"></div>
+    <p class="error" id="code-error" role="alert"></p>
+    <button class="btn primary wide" type="submit">Continue</button>
+  </form>
+
+  <section id="avatar-view" class="hero-copy host-panel" hidden>
+    <p class="eyebrow">Almost in</p>
+    <h1>Pick your avatar</h1>
+    <div class="avatar-grid" id="avatar-grid"></div>
+    <button class="btn primary wide" type="button" id="avatar-continue">Join lobby</button>
+  </section>
+
+  <section id="wait-view" class="hero-copy host-panel" hidden>
+    <p class="eyebrow">You're in</p>
+    <h1>Waiting for the host to start…</h1>
+    <div id="me-avatar"></div>
+    <p class="hint">Keep this screen open. It'll switch to results when the host ends the game.</p>
+  </section>
+
+  <section id="results-view" class="hero-copy host-panel" hidden>
+    <p class="eyebrow">Game over</p>
+    <h1>Final Results</h1>
+    <ol class="podium" id="podium"></ol>
+    <a class="btn primary wide" href="/">Back to QuizIt</a>
+  </section>
+
+</main>
+
+<script src="avatar.js"></script>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+let outfits = {}, code = null, playerToken = null, chosenOutfit = "classic", ended = false;
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  return data;
+}
+
+function show(id) {
+  ["code-view", "avatar-view", "wait-view", "results-view"].forEach(
+    (s) => { $("#" + s).hidden = s !== id; });
+}
+
+$("#code-view").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const c = $("#code").value.trim().toUpperCase();
+  const name = $("#name").value.trim();
+  $("#code-error").textContent = "";
+  try {
+    const res = await api("/api/live/join", { code: c, name });
+    code = res.code;
+    playerToken = res.player_token;
+    renderAvatarGrid();
+    show("avatar-view");
+  } catch (err) {
+    $("#code-error").textContent = err.message;
+  }
+});
+
+function renderAvatarGrid() {
+  const grid = $("#avatar-grid");
+  grid.replaceChildren();
+  Object.keys(outfits).forEach((id) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "avatar-pick" + (id === chosenOutfit ? " chosen" : "");
+    btn.append(drawAvatar(id, outfits));
+    btn.addEventListener("click", () => {
+      chosenOutfit = id;
+      [...grid.children].forEach((c) => c.classList.remove("chosen"));
+      btn.classList.add("chosen");
+    });
+    grid.append(btn);
+  });
+}
+
+$("#avatar-continue").addEventListener("click", async () => {
+  try {
+    await api("/api/live/avatar", { code, player_token: playerToken, outfit: chosenOutfit });
+    $("#me-avatar").replaceChildren(drawAvatar(chosenOutfit, outfits));
+    show("wait-view");
+    poll();
+  } catch (e) {
+    alert(e.message);
+  }
+});
+
+function renderResults(results) {
+  const podium = $("#podium");
+  podium.replaceChildren();
+  results.forEach((p) => {
+    const li = document.createElement("li");
+    li.className = "podium-row";
+    li.append(drawAvatar(p.outfit, outfits, "sm"));
+    const nm = document.createElement("span");
+    nm.className = "nm";
+    nm.textContent = `${p.rank}. ${p.name}`;
+    const pt = document.createElement("span");
+    pt.className = "pt";
+    pt.textContent = p.score;
+    li.append(nm, pt);
+    podium.append(li);
+  });
+  show("results-view");
+}
+
+async function poll() {
+  if (ended) return;
+  try {
+    const st = await (await fetch(`/api/live/state?code=${code}`)).json();
+    if (st.status === "ended") {
+      ended = true;
+      return renderResults(st.results);
+    }
+  } catch (e) { /* try again next tick */ }
+  setTimeout(poll, 1500);
+}
+
+(async function init() {
+  const o = await fetch("/api/outfits").then((r) => r.json());
+  outfits = o.outfits;
+  const params = new URLSearchParams(location.search);
+  if (params.get("code")) $("#code").value = params.get("code").toUpperCase();
+})();
+</script>
+</body>
+</html>

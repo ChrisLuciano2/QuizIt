@@ -65,11 +65,29 @@ No pip packages needed.
 - `docs/QuizIt-Wireframe.png` / `.svg` flowchart, `docs/QuizIt-All-Screens.png` every
   screen on one sheet, `docs/wireframe.html` clickable wireframe, `docs/PRD.md`
 
+## Live lobby: host a game, join by QR or code
+`quiz/live.py` is a single in-memory lobby (one device, one game at a time) for
+guests with no account:
+- `web/host.html`: starts a lobby, shows a QR code (vendored `web/vendor/qrcode.js`,
+  no CDN, works offline) plus the LAN IP/code as a fallback, live player list via
+  polling, and an "End game" button that reveals a branded results screen.
+- `web/join.html`: enter/scan the code, name, pick an avatar (shared renderer in
+  `web/avatar.js`), then waits and flips to the same results screen when the
+  host ends the game.
+- Play (actual question rounds) isn't built yet, so ending a lobby assigns demo
+  scores just to populate the results screen — real scoring comes with Play.
+- The server's LAN IP is auto-detected (`live.local_ip()`) so the QR code works
+  from any device on the network, not just the host's own browser.
+- Port is configurable via `QUIZIT_PORT` if 8000 is already taken.
+
 ## Status
-Built: front page (still the single generic Start Screen), login/register,
-How to Play, live global leaderboard. Backend and API for power-ups, outfit
-rolls, banking, classes and answer verification (47 tests, including real HTTP
-checks and a fake Ollama server).
-Next: split the front page into landing / Student Home / Teacher Home, then
-Join/Lobby, Create Quiz, Play, Results, Profile, Outfit Shop and dashboards.
+Built: front page with a login/register, How to Play, live global leaderboard,
+and an entrance animation; a working host/join flow (branding, avatar
+selection, QR/code connection, branded end screen) ahead of Play itself.
+Backend and API for power-ups, outfit rolls, banking, classes, answer
+verification, and the live lobby (56 tests, including real HTTP checks, a fake
+Ollama server, and the lobby's join/host/end logic).
+Next: the actual Play screen (question rounds, real scoring), then split the
+front page into landing / Student Home / Teacher Home, Create Quiz, Profile,
+Outfit Shop and dashboards.
 Global leaderboard is per-Pi (SQLite). Syncing to a hosted API is future work.
