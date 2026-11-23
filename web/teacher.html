@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuizIt — Class dashboard</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="logo" href="/" aria-label="QuizIt home">
+    <span class="logo-mark" aria-hidden="true">?</span>QuizIt
+  </a>
+  <div class="a11y" role="group" aria-label="Display settings">
+    <button type="button" id="text-down" aria-label="Smaller text">A&minus;</button>
+    <button type="button" id="text-up" aria-label="Larger text">A+</button>
+    <button type="button" id="contrast" aria-pressed="false">High contrast</button>
+  </div>
+</header>
+
+<main id="main" class="dash">
+
+  <section id="denied" class="hero-copy host-panel" hidden>
+    <p class="eyebrow">Class dashboard</p>
+    <h1 id="denied-title">Log in as a teacher</h1>
+    <p class="hint">Log in on the front page, then come back here.</p>
+    <a class="btn primary" href="/">Back to QuizIt</a>
+  </section>
+
+  <div id="app" hidden>
+    <div class="dash-top">
+      <div>
+        <p class="eyebrow">Class dashboard</p>
+        <h1>Where your class is struggling and growing</h1>
+      </div>
+      <div class="class-pick">
+        <label for="class-select">Class</label>
+        <select id="class-select" class="select"></select>
+      </div>
+    </div>
+
+    <p id="synthetic" class="banner" role="note" hidden>
+      <b>Synthetic demo data.</b> The students in this class are made up. These
+      numbers are not from real students.
+    </p>
+    <p id="none-yet" class="banner info" role="note" hidden></p>
+
+    <section class="panel" aria-labelledby="h-attn">
+      <h2 id="h-attn">Needs attention</h2>
+      <div id="attn"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-q">
+      <h2 id="h-q">Struggle by question</h2>
+      <p class="hint" id="q-hint"></p>
+      <div id="q-chart"></div>
+      <div id="q-detail" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-t">
+      <h2 id="h-t">Struggle by topic</h2>
+      <div id="t-chart"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-g">
+      <h2 id="h-g">Growth</h2>
+      <p id="g-trend" class="trend" role="status"></p>
+      <div id="g-chart"></div>
+      <h3>Change per student</h3>
+      <div id="g-students"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-p">
+      <h2 id="h-p">Participation</h2>
+      <div id="p-table"></div>
+    </section>
+  </div>
+</main>
+
+<script src="settings.js"></script>
+<script src="charts.js"></script>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const C = window.QIcharts;
+
+/* ---- display settings: the shared Settings panel owns these ---- */
+function store(k, v) {
+  try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }
+  catch (_) { return null; }
+}
+$("#text-up").addEventListener("click", () => QISettings.set("scale", Math.min(175, QISettings.get("scale") + 12.5)));
+$("#text-down").addEventListener("click", () => QISettings.set("scale", Math.max(87.5, QISettings.get("scale") - 12.5)));
+$("#contrast").addEventListener("click", () =>
+  QISettings.set("contrast", QISettings.get("contrast") === "high" ? "normal" : "high"));
+const syncContrast = () => $("#contrast").setAttribute("aria-pressed", String(QISettings.get("contrast") === "high"));
+QISettings.onChange(() => { syncContrast(); if (typeof renderAll === "function") renderAll(); });
+syncContrast();
+
+/* ---- data ---- */
+async function get(path) {
+  const res = await fetch(path);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  return data;
+}
+const fmtDate = (ts) => ts ? new Date(ts * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "never";
+const fmtDateTime = (ts) => ts ? new Date(ts * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never";
+const el = (tag, attrs, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (k === "class") n.className = v; else n.setAttribute(k, v); }
+  kids.forEach((c) => n.append(c));
+  return n;
+};
+const say = (node, text) => { node.replaceChildren(el("p", { class: "empty-state" }, text)); };
+
+let cid = null, selectedQ = null, th = null, DATA = null;
+
+function renderAll() {
+  if (!DATA) return;
+  lastQuestions = DATA.q;
+  renderAttention(DATA.a);
+  renderQuestions(DATA.q);
+  renderTopics(DATA.t);
+  renderGrowth(DATA.g);
+  renderParticipation(DATA.p);
+  if (selectedQ !== null) showDetail(selectedQ);
+}
+// Charts are drawn to fit the screen and the text size, so redraw when either changes.
+let lastWidth = document.documentElement.clientWidth;
+window.addEventListener("resize", () => {
+  const w = document.documentElement.clientWidth;
+  if (w !== lastWidth) { lastWidth = w; renderAll(); }
+});
+
+function qNote(q) {
+  const late = q.late_share ? ` · ${C.pct(q.late_share)} late` : "";
+  return `${q.attempts} attempts · median ${q.median_seconds}s${late}`;
+}
+
+/* ---- Needs attention ---- */
+function renderAttention(a) {
+  const box = $("#attn");
+  box.replaceChildren();
+  const t = a.thresholds;
+  const cols = el("div", { class: "two-col" });
+  const s = el("div", {}, el("h3", {}, `Students below ${Math.round(t.accuracy * 100)}% correct`));
+  if (a.students.length) {
+    const ul = el("ul", { class: "flag-list" });
+    a.students.forEach((x) => ul.append(el("li", {},
+      el("b", {}, x.name), ` ${C.pct(x.accuracy)} correct over ${x.answers} answers `,
+      el("span", { class: "tag" }, "Needs attention"))));
+    s.append(ul);
+  } else {
+    s.append(el("p", { class: "empty-state" }, a.students_tracked
+      ? "No student is below the line."
+      : "No answers recorded yet."));
+  }
+  if (a.students_insufficient) s.append(el("p", { class: "hint" },
+    `${a.students_insufficient} student${a.students_insufficient === 1 ? "" : "s"} not shown yet: a student needs ${t.student_answers} answers before a percentage is meaningful.`));
+  const q = el("div", {}, el("h3", {}, `Questions below ${Math.round(t.accuracy * 100)}% correct`));
+  if (a.questions.length) {
+    const ul = el("ul", { class: "flag-list" });
+    a.questions.forEach((x) => ul.append(el("li", {},
+      el("b", {}, x.text), ` ${C.pct(x.accuracy)} correct over ${x.attempts} attempts `,
+      el("span", { class: "tag" }, "Needs attention"))));
+    q.append(ul);
+  } else {
+    q.append(el("p", { class: "empty-state" }, a.questions_tracked
+      ? "No question is below the line."
+      : "No answers recorded yet."));
+  }
+  if (a.questions_insufficient) q.append(el("p", { class: "hint" },
+    `${a.questions_insufficient} question${a.questions_insufficient === 1 ? "" : "s"} not shown yet: a question needs ${t.question_attempts} attempts.`));
+  cols.append(s, q);
+  box.append(cols);
+}
+
+/* ---- Struggle by question + distribution ---- */
+function barItems(rows, nameKey, onSelect) {
+  return rows.map((r) => {
+    if (r.insufficient) {
+      const need = th.question_attempts;
+      return { label: r[nameKey], value: null, kind: "none",
+               valueText: "Not enough data yet",
+               note: `${r.attempts} of ${need} attempts needed before a percentage is shown`,
+               onSelect: onSelect ? () => onSelect(r) : null,
+               selected: onSelect && selectedQ === r.question_id };
+    }
+    return { label: r[nameKey], value: r.miss_rate, kind: "miss",
+             valueText: `${C.pct(r.miss_rate)} missed`,
+             note: qNote(r) + (r.topic ? ` · ${r.topic}` : ""),
+             flag: r.struggling ? "Needs attention" : "",
+             onSelect: onSelect ? () => onSelect(r) : null,
+             selected: onSelect && selectedQ === r.question_id };
+  });
+}
+
+function renderQuestions(d) {
+  const box = $("#q-chart");
+  box.replaceChildren();
+  $("#q-hint").textContent = d.questions.length
+    ? "Longest bar = most missed. Select a question to see which answers students chose."
+    : "";
+  if (!d.questions.length) return say(box, "No answers recorded yet. Host a game for this class and have logged-in students join.");
+  const rows = d.questions;
+  const chart = C.barList(barItems(rows, "text", (r) => showDetail(r.question_id)));
+  const tbl = C.table("Struggle by question", ["Question", "Topic", "Attempts", "Correct", "Missed", "Median seconds", "Late"],
+    rows.map((r) => [r.text, r.topic || "none", r.attempts,
+      r.insufficient ? "n/a" : C.pct(r.accuracy), r.insufficient ? "not enough data" : C.pct(r.miss_rate),
+      r.median_seconds, C.pct(r.late_share)]));
+  box.append(C.figure("Miss rate by question", chart, tbl,
+    `Bar chart of miss rate for ${rows.length} questions. ${rows.filter((r) => r.struggling).length} below ${Math.round(th.accuracy * 100)}% correct.`));
+}
+
+async function showDetail(qid) {
+  selectedQ = qid;
+  const box = $("#q-detail");
+  try {
+    const d = await get(`/api/classes/${cid}/analytics/questions/${qid}`);
+    const q = d.question;
+    const items = q.choices.map((c) => ({
+      label: c.answer, value: c.share, kind: c.correct ? "ok" : "miss", emph: c.most_chosen_wrong,
+      valueText: `${C.pct(c.share)} (${c.count})`,
+      note: c.correct ? "Correct answer" : "Wrong answer",
+      flag: c.most_chosen_wrong ? "Most chosen wrong answer" : "" }));
+    const tbl = C.table("Answers chosen", ["Answer", "Times chosen", "Share", "Result"],
+      q.choices.map((c) => [c.answer, c.count, C.pct(c.share),
+        c.correct ? "Correct" : (c.most_chosen_wrong ? "Wrong, most chosen" : "Wrong")]));
+    box.replaceChildren(
+      el("h3", {}, "What students chose: " + q.text),
+      q.insufficient ? el("p", { class: "hint" }, `Only ${q.attempts} attempts so far, so treat these counts as a first look.`) : el("span"),
+      C.figure(`Answers chosen (${q.attempts} attempts)`, C.barList(items), tbl,
+        `Distribution of ${q.attempts} answers across ${q.choices.length} choices.`));
+    loadQuestionsChart();
+  } catch (e) {
+    say(box, e.message);
+  }
+}
+let lastQuestions = null;
+function loadQuestionsChart() { if (lastQuestions) renderQuestions(lastQuestions); }
+
+/* ---- Topics ---- */
+function renderTopics(d) {
+  const box = $("#t-chart");
+  box.replaceChildren();
+  if (!d.topics.length) return say(box, "No topics set yet. Add a topic to your questions on the question bank page and this roll-up fills in.");
+  const items = d.topics.map((t) => t.insufficient
+    ? { label: t.topic, value: null, kind: "none", valueText: "Not enough data yet",
+        note: `${t.attempts} of ${th.question_attempts} attempts needed across ${t.questions} question${t.questions === 1 ? "" : "s"}` }
+    : { label: t.topic, value: t.miss_rate, kind: "miss", valueText: `${C.pct(t.miss_rate)} missed`,
+        note: `${t.attempts} attempts across ${t.questions} question${t.questions === 1 ? "" : "s"}`,
+        flag: t.struggling ? "Needs attention" : "" });
+  const tbl = C.table("Struggle by topic", ["Topic", "Questions", "Attempts", "Correct", "Missed"],
+    d.topics.map((t) => [t.topic, t.questions, t.attempts,
+      t.insufficient ? "n/a" : C.pct(t.accuracy), t.insufficient ? "not enough data" : C.pct(t.miss_rate)]));
+  box.append(C.figure("Miss rate by topic", C.barList(items), tbl,
+    `Bar chart of miss rate for ${d.topics.length} topics.`));
+}
+
+/* ---- Growth ---- */
+function trendText(t, noun) {
+  if (t.state === "insufficient") {
+    return `Trend needs ${t.need} ${noun} with enough answers. This class has ${t.have}.`;
+  }
+  const pts = Math.round(Math.abs(t.delta) * 100);
+  const word = t.state === "up" ? `up ${pts} points` : t.state === "down" ? `down ${pts} points` : "flat (within 5 points)";
+  const arrow = t.state === "up" ? "▲ " : t.state === "down" ? "▼ " : "▬ ";
+  return `${arrow}Accuracy is ${word}: the last ${t.window} ${noun} averaged ${C.pct(t.recent)}, the ${t.window} before averaged ${C.pct(t.previous)}.`;
+}
+
+function renderGrowth(g) {
+  $("#g-trend").textContent = g.sessions.length ? trendText(g.class_trend, "game sessions") : "";
+  const box = $("#g-chart");
+  box.replaceChildren();
+  const usable = g.sessions.filter((s) => !s.insufficient);
+  if (!g.sessions.length) say(box, "No games recorded yet.");
+  else if (!usable.length) say(box, `Each game needs ${th.session_answers} answers before it is charted.`);
+  else {
+    const pts = usable.map((s, i) => ({ x: "#" + (g.sessions.indexOf(s) + 1), sub: fmtDate(s.ts), y: s.accuracy }));
+    const tbl = C.table("Class accuracy per game session", ["Game", "Date", "Answers", "Students", "Accuracy"],
+      g.sessions.map((s, i) => ["#" + (i + 1), fmtDateTime(s.ts), s.answers, s.students,
+        s.insufficient ? `not enough answers (needs ${th.session_answers})` : C.pct(s.accuracy)]));
+    box.append(C.figure("Class accuracy per game session", C.lineChart(pts), tbl,
+      `Line chart of class accuracy across ${usable.length} game sessions.`));
+  }
+  const sbox = $("#g-students");
+  sbox.replaceChildren();
+  if (!g.students.length) return say(sbox, "No student data yet.");
+  const t = el("table", { class: "data-table stack" });
+  t.append(el("caption", { class: "sr-only" }, "Accuracy change per student"));
+  t.append(el("thead", {}, el("tr", {}, ...["Student", "Games", "Accuracy by game", "Change"].map((c) => el("th", { scope: "col" }, c)))));
+  const tb = el("tbody", {});
+  g.students.forEach((s) => {
+    const tr = el("tr", {});
+    tr.append(el("th", { scope: "row" }, s.name), el("td", { "data-label": "Games" }, String(s.games)));
+    const spark = el("td", { "data-label": "Accuracy by game" });
+    spark.append(C.sparkline(s.series, `${s.name}: ${s.series.map(C.pct).join(", ")}`));
+    spark.append(el("span", { class: "sr-only" }, s.series.map(C.pct).join(", ")));
+    tr.append(spark);
+    const tt = s.trend;
+    let txt;
+    if (tt.state === "insufficient") txt = `Needs ${tt.need} games (has ${tt.have})`;
+    else {
+      const pts = Math.round(tt.delta * 100);
+      txt = (tt.state === "up" ? "▲ up " : tt.state === "down" ? "▼ down " : "▬ flat ") +
+        (tt.state === "flat" ? "" : Math.abs(pts) + " pts") + ` (${C.pct(tt.previous)} to ${C.pct(tt.recent)})`;
+    }
+    tr.append(el("td", { "data-label": "Change" }, txt));
+    tb.append(tr);
+  });
+  t.append(tb);
+  sbox.append(el("div", { class: "table-wrap" }, t));
+}
+
+/* ---- Participation ---- */
+function renderParticipation(p) {
+  const box = $("#p-table");
+  box.replaceChildren();
+  if (!p.students.length) return say(box, "No students have joined this class yet.");
+  const t = el("table", { class: "data-table stack" });
+  t.append(el("caption", { class: "sr-only" }, "Participation per student"));
+  t.append(el("thead", {}, el("tr", {}, ...["Student", "Live games", "Answers", "Last answered", "Banked games", "Last banked"].map((c) => el("th", { scope: "col" }, c)))));
+  const tb = el("tbody", {});
+  p.students.forEach((s) => tb.append(el("tr", {},
+    el("th", { scope: "row" }, s.name),
+    el("td", { "data-label": "Live games" }, String(s.live_sessions)),
+    el("td", { "data-label": "Answers" }, String(s.answers)),
+    el("td", { "data-label": "Last answered" }, fmtDateTime(s.last_answered)),
+    el("td", { "data-label": "Banked games" }, String(s.games)),
+    el("td", { "data-label": "Last banked" }, fmtDateTime(s.last_played)))));
+  t.append(tb);
+  box.append(el("div", { class: "table-wrap" }, t));
+}
+
+/* ---- load ---- */
+async function loadClass() {
+  selectedQ = null;
+  $("#q-detail").replaceChildren();
+  const base = `/api/classes/${cid}/analytics/`;
+  try {
+    const [a, q, t, g, p] = await Promise.all(
+      ["attention", "questions", "topics", "growth", "participation"].map((v) => get(base + v)));
+    th = a.thresholds;
+    $("#synthetic").hidden = !a.synthetic;
+    const empty = !g.sessions.length && !q.questions.length;
+    const note = $("#none-yet");
+    note.hidden = !empty;
+    if (empty) note.textContent = "No answers have been recorded for this class yet. A game counts when a teacher hosts it for the class and students log in before joining.";
+    DATA = { a, q, t, g, p };
+    lastQuestions = q;
+    renderAll();
+  } catch (e) {
+    $("#none-yet").hidden = false;
+    $("#none-yet").textContent = e.message;
+  }
+}
+
+(async function init() {
+  try {
+    const me = (await get("/api/me")).user;
+    if (!me) { $("#denied").hidden = false; return; }
+    if (me.role !== "teacher" && me.role !== "admin") {
+      $("#denied-title").textContent = "The class dashboard is for teachers";
+      $("#denied").hidden = false;
+      return;
+    }
+    const list = (await get("/api/classes")).classes;
+    $("#app").hidden = false;
+    const sel = $("#class-select");
+    if (!list.length) {
+      sel.disabled = true;
+      sel.append(el("option", {}, "No classes yet"));
+      $("#none-yet").hidden = false;
+      $("#none-yet").textContent = "Create a class from the front page, then host games for it.";
+      return;
+    }
+    list.forEach((c) => sel.append(el("option", { value: c.id }, `${c.name} (${c.students} student${c.students === 1 ? "" : "s"})`)));
+    const last = Number(store("qi-class"));
+    if (list.some((c) => c.id === last)) sel.value = String(last);
+    cid = Number(sel.value);
+    sel.addEventListener("change", () => { cid = Number(sel.value); store("qi-class", cid); loadClass(); });
+    await loadClass();
+  } catch (e) {
+    $("#denied").hidden = false;
+  }
+})();
+</script>
+</body>
+</html>

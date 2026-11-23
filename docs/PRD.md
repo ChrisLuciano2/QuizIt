@@ -51,7 +51,7 @@ The original project brief was "a Kahoot-style quiz on a Pi" (Python, Pi 3 or 4,
 | Power-ups are off by default, and while off no purchase can succeed | Enforced by the engine (verified by test) |
 | No question is played until its wrong answers are verified (AI check or teacher) | Enforced by the engine (verified by test) |
 | Front page passes contrast check | WCAG AA: text 4.5:1, control outlines 3:1, in normal and high-contrast modes (measured, see ACC-5) |
-| Automated tests | All pass; currently 47 |
+| Automated tests | All pass; currently 181 (47 at the foundation phase) |
 
 ## 4. Users
 
@@ -73,26 +73,33 @@ Role is chosen at sign-up (student or teacher). The first account on a fresh Pi 
 
 | # | Capability | Status |
 |---|---|---|
-| 1 | Front page: join box, How to Play, live leaderboard, login/sign-up, display settings | **Built** (single generic page; role split pending) |
+| 1 | Front page: join box, How to Play, live leaderboard, login/sign-up, Settings button; staff links shown by role | **Built** (single generic page; role split pending) |
 | 2 | Accounts: register, login, logout, sessions | **Built** (web) |
 | 3 | Role at sign-up (student/teacher) | **Backend** (the sign-up form has no role picker yet) |
 | 4 | Question generation with LLM wrong answers | **Built** (console game) |
 | 5 | Scoring by speed | **Built** (console game) |
 | 6 | Power-ups with rank-based pricing | **Built** (console game), **Backend** for web |
-| 7 | Score banking to accounts | **Built** (engine and database) |
+| 7 | Score banking to accounts | **Built** (engine, database, and every finished live game) |
 | 8 | Global leaderboard | **Built** (live on front page) |
 | 9 | Outfit roll and equip | **Backend** (API and avatar art; no shop screen) |
 | 10 | Classes: create, join by code, privacy preview | **Backend** |
 | 11 | Teacher report + CSV export | **Backend** |
 | 12 | Per-class power-up switch, off by default, engine-enforced | **Backend** |
 | 13 | Student Home, Teacher Home, generic landing page | Planned (Phase 2) |
-| 14 | Join/Lobby, Play, Results screens over the web | Planned (Phase 2) |
-| 15 | Create Quiz screen | Planned (Phase 2) |
-| 16 | Class Dashboard and Class Settings screens | Planned (Phase 2) |
+| 14 | Join/Lobby, Play, Results screens over the web | **Built** (host and join by code or QR, question rounds, results; the page polls once a second, no websockets) |
+| 15 | Quizzes: build, edit, start and delete a named set of questions (`web/quizzes.html`), plus the question bank page | **Built** (AI-generated wrong answers in the web UI remain Planned) |
+| 16 | Class Dashboard screen (struggle by question and topic, growth, participation) | **Built** (`web/teacher.html`; needs a game hosted for a class) |
+| 16b | Class Settings screen | Planned (Phase 2) |
 | 17 | Profile and Outfit Shop screens | Planned (Phase 2) |
 | 18 | Print scores / PDF from Results | Planned (Phase 2) |
 | 19 | Wrong-answer verification: separate AI check, teacher approval, fail-safe rules | **Backend** (engine and console; tested, incl. against a real model) |
 | 20 | Review Answers screen for teachers | Planned (Phase 2) |
+| 21 | Admin tools: accounts (role, password reset, delete), running games (end, delete), host lock setting | **Built** (`web/admin.html`) |
+| 22 | Scores: live leaderboard each question, podium, MVP and other awards, saved game history with CSV | **Built** (`host.html`, `join.html`, `scores.html`) |
+| 23 | Music and sound effects (offline, synthesized), sound settings | **Built** (`web/audio.js`) |
+| 24 | Settings on every page: colours (dark, light, colour-blind safe), high contrast, text size, reduce motion, sound | **Built** (`web/settings.js`) |
+| 25 | Multiplayer: many lobbies at once, up to 60 players each, roster, reconnect, host removes a player | **Built** (60 simulated phones tested) |
+| 26 | Power-ups inside the web game: 50/50, time freeze, double points, bought with in-game score at a rank-based price | **Built** (off unless the class's teacher turns them on; guest games always off) |
 
 ### 5.3 Later (after the demo)
 - Hosted API for a truly global leaderboard (Pi syncs when online).
@@ -123,6 +130,9 @@ Requirement IDs are stable so tests and screens can reference them.
 - **GAME-3** Each question has a time limit (default 15 s). An answer after the limit scores zero.
 - **GAME-4** A question is played only after its wrong answers are verified (section 6.2a). A question that is not verified is skipped, with a message, and waits for a teacher.
 - **GAME-5** Results rank players by final score, and the final score is banked (see 6.5).
+- **GAME-6 Question phases.** Every question has a *question* phase and a *reveal* phase. The right answer stays on the server until the reveal. The reveal shows the correct answer, how many players picked each choice, and the leaderboard. The host presses one button to move on, and the game also reveals by itself when the timer (plus a one-second grace) runs out or every player has answered.
+- **GAME-7 Late answers.** An answer in the grace second after the timer is accepted as late: it counts for accuracy and the streak but scores 0. After that, answers are refused.
+- **GAME-8 Choices.** A question has 2 to 4 choices (MIN/MAX_CHOICES). The host screen shows them with a letter and a shape as well as a colour.
 
 ### 6.2a Answer verification (VER)
 Decision (2026-09-25): wrong answers must be verified before they are used, by the teacher or by a separate AI.
@@ -164,6 +174,10 @@ Power-ups are bought with the player's **in-game score** before a question. They
 - **POW-2** Example prices in a 4-player game (leader / last): 50/50 230 / 90; Time freeze 150 / 60; Double points 380 / 150.
 - **POW-3** A purchase fails if the player's score is below the price. The price is deducted from in-game score, so buying costs ranking position.
 - **POW-4 Off by default (instructor requirement).** Power-ups are off unless a teacher turns them on for a class. New classes start off, and games with no class (guest games) start off too. While off, no purchase can succeed. This is enforced in the game engine (the purchase function raises), not only by hiding the buttons. A class's own setting always wins over a caller asking for them to be on. The console demo turns them on explicitly to show them.
+- **POW-6 In the web game.** A lobby has power-ups only if it was opened for a class whose switch is on; the setting is fixed when the lobby opens. Guest games use the default (off). Hosts flip a class's switch from the host setup screen (same class setting as POW-4). The engine refuses every purchase otherwise, even for a direct API call.
+- **POW-7 When you can buy.** During a question before you answer (it works on this question), or during the reveal (it works on the next question). Not in the lobby, not after answering, not after the last question. One of each kind at a time, and each lasts one question: a power-up not used by the reveal is lost.
+- **POW-8 Effects.** *50/50* hides every wrong answer but one for the buyer only (not offered on a two-choice question, and not charged); the right answer is never hidden and a hidden answer can't be submitted. *Time freeze* gives the buyer 5 extra seconds on their own clock (the host screen and the automatic reveal wait for it). *Double points* doubles the buyer's next right, on-time answer; a wrong or late answer wastes it with no refund.
+- **POW-9 Visibility.** The price list on a player's phone shows each price, why a button is disabled (not enough points, two choices, already ready), and what is active. The host screen lists who used what on the current question. Spending lowers the player's score, so the saved and banked score is the score after spending.
 - **POW-5 Design intent.** Pricing by rank is the only balancing algorithm in the MVP. Cooldowns, per-game caps and difficulty scaling were considered and deferred.
 
 ### 6.5 Points, banking and leaderboard (PTS)
@@ -184,19 +198,61 @@ Power-ups are bought with the player's **in-game score** before a question. They
 ### 6.7 Classes (CLS)
 - **CLS-1** Only teachers (and the admin) can create a class. A class has a name (1-40 characters) and a code like `MAT-4KQ`: the first three letters of the name plus three characters from a set without look-alike characters (no 0, O, 1 or I).
 - **CLS-2** Only students can join, by entering the code (case- and space-insensitive). Joining twice is harmless. A student may be in several classes.
-- **CLS-3 Privacy preview.** Before joining, the student sees the class name, the teacher's name and this text: the teacher sees your display name, your score in this class's games, how many games you played and when you last played, but not your other classes, password or outfits.
+- **CLS-3 Privacy preview.** Before joining, the student sees the class name, the teacher's name and this text: the teacher sees your display name, your score in this class's games, how many games you played and when you last played. When you log in and answer in the class's live games, the teacher also sees for each answer the question, the answer you picked, whether it was right, how long it took and when; playing as a guest records none of this. The teacher cannot see your other classes, password or outfits.
 - **CLS-4** Students see their classes and the teacher's name and power-up setting, never the class code list.
 - **CLS-5 Teacher report.** One row per student: games played, total score, best, average and last played, counting only games played in that class. Available as JSON and as CSV.
 - **CLS-6** A teacher can read and change only their own classes. Another teacher or a student gets the same "not found" error as for a class that doesn't exist. The admin can manage any class.
 - **CLS-7** The power-up switch is a strict true/false (a string like "false" is rejected).
 
+### 6.7a Class analytics (ANL)
+Shows a teacher where students are struggling and where the class is growing. Teacher or admin only.
+
+- **ANL-1 Class games.** A logged-in teacher or admin may host a live game for one of their classes. Hosting without a class is unchanged (guest game, nothing recorded).
+- **ANL-2 What is recorded.** When a student who is logged in **and** a member of the lobby's class answers a question, one `responses` row is written: user, class, question, the answer text picked, correct, elapsed seconds, late, timestamp, plus an opaque id for that game. Guests, non-members and guest lobbies write nothing. No IP address, device data or free text is stored.
+- **ANL-3 Live play first.** A failure writing a response never fails the answer or loses the score.
+- **ANL-4 Struggling.** A question or student is "struggling" when under 50% of answers are correct, and only once there are at least 5 attempts (question) or 10 answers (student). Below the minimum the dashboard shows "not enough data yet", never a percentage. Thresholds are constants in `quiz/config.py`.
+- **ANL-5 Growth.** Accuracy (share of answers that were right) per game session over time. Trend = last 3 sessions against the 3 before (needs 6 sessions of at least 5 answers); per student = their first 3 games against their last 3 (needs 6 games of at least 3 answers, so the groups never overlap). Under 5 points counts as flat.
+- **ANL-6 Views.** Needs attention; struggle by question (miss rate, attempts, median answer time, late share, and the spread across every choice with the most chosen wrong answer marked); struggle by topic (topics are set per question on the question bank page); growth with a per-student sparkline; participation.
+- **ANL-7 Charts.** Inline SVG, no libraries and no network. Each chart has direct value labels and a "View as table" toggle, states are written in words as well as colour, and the layout fits down to 375 px and follows the text-size setting and high contrast.
+- **ANL-8 Access.** Same rule as CLS-6: another teacher or a student gets the same "Class not found" error; the admin can read any class.
+- **ANL-9 Synthetic data.** `scripts/seed_demo_class.py` fills a throwaway database with a made-up class (`demo_` accounts). The dashboard shows a "synthetic demo data" banner for any class containing a `demo_` student. The script refuses the default database and any database with real accounts.
+
+### 6.7b Live games, multiplayer and scores (LIVE)
+- **LIVE-1 Many lobbies.** Any number of lobbies (up to 30) run at once, each with its own 6-character code and host token. Starting a new one does not end another. An unended lobby is dropped after 3 hours, an ended one after 1 hour.
+- **LIVE-2 Players.** Up to 60 players per lobby. Names are unique per lobby (case-insensitive, 16 characters). Nobody can join after the game starts, except a logged-in player coming back to their own seat.
+- **LIVE-3 Reconnect.** A phone remembers its seat for the browser tab, so a refresh returns the player to the right screen. A logged-in player joining twice gets the same seat.
+- **LIVE-4 Host controls.** Start (with a chosen quiz, shuffle, and a question limit), show answer / next, end now, delete the game, and remove a player before the game starts. Reloading the host screen resumes the game.
+- **LIVE-5 Host lock.** The admin can limit hosting to logged-in teachers and the admin. Players can always join.
+- **LIVE-6 Ranking.** Equal scores share a rank (1, 2, 2, 4). Ties are listed by correct answers, then faster average, then name. The leaderboard shows how far each player moved after each question (not after the first, when everyone is tied).
+- **LIVE-7 Streaks and awards.** Each player's streak of right answers is tracked. At the end: **MVP** (top score), **Sharpshooter** (best accuracy, 3+ answers), **Speedster** (best average on right answers, 2+ right) and **Streak master** (best streak, 3+). Accuracy, speed and streak awards need at least two players; nothing is awarded for a score of zero.
+- **LIVE-8 Podium.** The final screen shows the top three on a podium, the awards, and every player's score, correct answers and best streak.
+- **LIVE-9 Saving scores.** When a game ends (or an admin ends it) its standings are saved once: game, class, host, and each player's display name, rank, score, answers, streak and awards. A logged-in player's score is also banked to their account (points, lifetime, a `games` row, linked to the class only if they belong to it). A failure while saving never blocks or undoes the game.
+- **LIVE-10 Seeing scores.** Teachers see games they hosted or hosted for their classes; the admin sees all (another teacher gets the same "not found"). Each game has a detail view and a CSV download.
+- **LIVE-11 Load.** The poll interval is chosen by the server (1 s during a question, 1.5 s on the reveal, 2 s in the lobby, 4 s at the end). 60 simulated phones played a 5-question game with no errors at about 67 requests per second (95th percentile 28 ms on a development PC; not yet measured on a Pi).
+
+### 6.7c Quizzes and admin tools (ADM)
+- **ADM-1 Quizzes.** A teacher or the admin builds a quiz: a name (1-60 characters) and 1-100 questions from the bank in a chosen order. They can edit, delete and start it. A quiz belongs to its maker; the admin can manage any. Another teacher gets "Quiz not found". Deleting a bank question removes it from every quiz.
+- **ADM-2 Questions.** Build, edit and delete questions (2-4 choices, optional topic) on the question bank page.
+- **ADM-3 Accounts.** The admin lists accounts, changes a role between student and teacher (not while the teacher still has classes), sets a new password (which logs that person out everywhere), and deletes an account with everything tied to it (a teacher with classes must be dealt with first). The admin account cannot be changed or deleted this way, so a device always has an admin.
+- **ADM-4 Games.** The admin sees every running game and can end it (scores so far are saved) or delete it (nothing saved).
+- **ADM-5 Setting.** One device-wide setting: hosting limited to teachers and the admin (off by default).
+
+### 6.8a Sound (SND)
+- **SND-1** Music and sound effects are made in the browser with the Web Audio API. No audio files, no network.
+- **SND-2** Music: a calm track in the lobby, an upbeat track during questions, a brighter track while the leaderboard is up, and a fanfare with the podium music at the end. Effects: right, wrong, countdown tick, player joined, answer reveal, game start.
+- **SND-3** The host screen starts with sound on; players' phones start muted so a class of phones is not noisy. Browsers only allow sound after a tap, so the host screen shows a "turn on sound" prompt until then.
+- **SND-4** Music and effects have separate on/off and volume controls (Settings, and a quick mute button). Audio pauses while the tab is hidden. Nothing important is conveyed by sound alone.
+
 ### 6.8 Display and accessibility (ACC)
-- **ACC-1** Text size can be increased and decreased (87.5%-150%) and the choice persists.
-- **ACC-2** A high-contrast mode (black background, white text, yellow accents) persists.
+- **ACC-1** Text size can be changed from 87.5% to 175% (Settings, or A+/A- on the front page) and the choice persists across pages.
+- **ACC-2** A high-contrast mode (black background, white text, yellow accents) persists and works on top of any theme.
+- **ACC-2a Settings panel.** Every page has a Settings button: colours (dark purple default, light, or colour-blind safe blue and orange), high contrast, text size, reduce motion (follows the system setting until chosen), and the sound controls. Choices are kept on this device only.
 - **ACC-3** Touch targets are at least 44 px. All controls are keyboard reachable with a visible focus ring. Dialogs use the native `<dialog>` element. A skip link is provided.
 - **ACC-4** No horizontal scrolling at 375 px width, including at larger text sizes.
 - **ACC-5** Palette is GCU purple (#522498), black and white. Measured on the front page: all text is 5.4:1 or better (most pairs are above 9:1), and control outlines (inputs, buttons, tabs) are 4.4:1 or better, above the 3:1 WCAG asks for. Decorative panel borders are intentionally faint and carry no information. High-contrast mode is pure black and white with yellow accents.
-- **ACC-6** Motion respects `prefers-reduced-motion`.
+- **ACC-6** Motion respects `prefers-reduced-motion` and the Settings switch.
+- **ACC-7 Colour is never the only signal.** Answers carry a letter and a shape; right and wrong carry a tick or cross and words; the most-chosen wrong answer, struggling flags and rank changes are written out. Screen-reader announcements are made for each question, answer reveal and the final result.
+- **ACC-8 Measured contrast.** In all three themes, with and without high contrast, every text colour pair the app uses is at least 4.5:1 and every control outline at least 3:1 (checked on the CSS variables in a real browser).
 
 ## 7. Screens
 
@@ -213,16 +269,16 @@ Full mockups: `docs/QuizIt-All-Screens.png`. Flow: `docs/QuizIt-Wireframe.png`.
 | 7 | Profile | Student | Avatar, points, outfits | Planned (API done) |
 | 8 | Outfit Shop | Student | Odds, cost, roll | Planned (API done) |
 | 9 | Teacher Home | Teacher | My classes, create class, create quiz, launch game | Planned |
-| 10 | Class Dashboard | Teacher | Student table, export, power-up state | Planned (API done) |
+| 10 | Class Dashboard | Teacher | Needs attention, struggle by question and topic, growth, participation | **Built** (`teacher.html`; student table and CSV export remain the report API) |
 | 11 | Class Settings | Teacher | Power-ups switch (off by default), difficulty, timer, volume, vibrations, text size, contrast, roster | Planned (switch API done) |
-| 12 | Manage Users / Roster | Teacher, Admin | Search, add, remove | Planned |
-| 13 | Create Quiz | Teacher | Topic, difficulty, players, AI answers on | Planned |
+| 12 | Manage Users / Roster | Admin | Search, change role, set password, delete | **Built** (class roster management for teachers remains Planned) |
+| 13 | Create Quiz | Teacher, Admin | Name, pick and order questions, start | **Built** (`quizzes.html`; difficulty and AI answers Planned) |
 | 14 | Review Answers | Teacher | Each question with its wrong answers, the AI check result and reason; edit, replace or approve | Planned (rules built) |
-| 15 | Join / Lobby | Game | Who is ready | Planned |
-| 16 | Play | Game | Question, four answers, timer, score, rank, power-up bar (only when the class allows) | Planned |
-| 17 | Results | Game | Podium, points banked, print/PDF, links onward | Planned |
+| 15 | Join / Lobby | Game | Who is ready, QR and code, roster | **Built** |
+| 16 | Play | Game | Question, 2-4 answers, timer, score, rank, answer reveal and leaderboard | **Built** (power-up bar Planned) |
+| 17 | Results | Game | Podium, awards, standings, saved scores page and CSV | **Built** (print/PDF Planned) |
 
-The original wireframe's to-do list maps as follows: **Contrast** is done (ACC-2); **See player score / print or PDF** is on Results (Planned); **Avatar selection** is covered by outfits (OUT).
+The original wireframe's to-do list maps as follows: **Contrast** is done (ACC-2); **See player score** is built (leaderboard, podium, saved scores, CSV; print/PDF is Planned); **Avatar selection** is covered by outfits (OUT).
 
 ## 8. Data model
 
@@ -236,8 +292,14 @@ SQLite, created and migrated automatically by `quiz/db.py`.
 | `games` | id, user_id, score, played, class_id (nullable) |
 | `classes` | id, teacher_id, name, code (unique), powerups_enabled, created |
 | `class_members` | class_id, user_id, joined (PK: class_id + user_id) |
+| `questions` | id, text, correct, wrong (JSON), topic (nullable), seconds, builtin, created |
+| `responses` | id, session_id, user_id, class_id, question_id, chosen (answer text), correct, elapsed, late, ts |
+| `quizzes` / `quiz_questions` | quiz id, owner, name, created / quiz id, question id, position |
+| `live_games` | id, session_id (unique), host_user_id (nullable), class_id, quiz_name, question_count, players, started, ended |
+| `live_scores` | game_id, rank, name (display only), user_id (nullable), score, answered, correct, best_streak, avg_correct_seconds, awards |
+| `settings` | key, value (one key today: `host_requires_login`) |
 
-Older databases are upgraded on start (adds `games.class_id`, renames the earlier `player` role to `student`).
+Older databases are upgraded on start (adds `games.class_id` and `questions.topic`, creates `responses` and its indexes, renames the earlier `player` role to `student`). The changes are additive and safe to run twice.
 
 ## 9. API
 
@@ -258,6 +320,22 @@ JSON over HTTP, cookie session. `401` = not logged in, `400` = rejected with an 
 | `POST /api/classes/join` | Student | `{code}` |
 | `POST /api/classes/powerups` | Class owner | `{id, enabled: bool}` |
 | `GET /api/classes/<id>/report`, `.csv` | Class owner | Per-student report |
+| `GET /api/classes/<id>/analytics/attention` | Class owner | Students and questions below the line, and how many lack enough data |
+| `GET /api/classes/<id>/analytics/questions` | Class owner | Miss rate, attempts, median seconds, late share per question |
+| `GET /api/classes/<id>/analytics/questions/<qid>` | Class owner | Spread of answers across every choice |
+| `GET /api/classes/<id>/analytics/topics` | Class owner | Same roll-up by topic |
+| `GET /api/classes/<id>/analytics/growth` | Class owner | Accuracy per session, class trend, per-student series and trend |
+| `GET /api/classes/<id>/analytics/participation` | Class owner | Live games, answers and last active per student |
+| `POST /api/live/host` | Anyone; `{class_id}` needs the class owner | Open a lobby, optionally for a class |
+| `POST /api/live/join` | Anyone | Join a lobby. A logged-in player is linked to their account (score banked); a member of the lobby's class also has answers recorded |
+| `GET /api/live/state?code=` | Anyone | Public state: phase, question (no answer until reveal), leaderboard, results and awards when ended |
+| `POST /api/live/me` | Player | The same plus this player's rank, streak and last result |
+| `POST /api/live/start`, `/next`, `/end`, `/delete`, `/kick` | Host (token) | `start` takes `quiz_id` (staff), `ids`, `shuffle`, `limit` |
+| `GET/POST /api/quizzes`, `/api/quizzes/update`, `/api/quizzes/delete` | Teacher, admin | Build, edit, delete quizzes |
+| `GET /api/games`, `/api/games/<id>`, `/api/games/<id>.csv` | Teacher, admin | Saved game scores |
+| `GET /api/admin/users`, `/lobbies`, `/settings`, `/overview` | Admin | Accounts, running games, setting, counts |
+| `POST /api/admin/users/role`, `/reset`, `/delete`, `/api/admin/lobbies/end`, `/delete`, `/api/admin/settings` | Admin | Manage accounts, games and the host lock |
+| `GET /api/settings` | Anyone | Whether hosting is limited to staff |
 
 Not yet in the API: create quiz, start game, submit answer, game state (see Q7).
 
@@ -300,6 +378,7 @@ Not yet in the API: create quiz, start game, submit answer, game state (see Q7).
 2. Tell students what a teacher can see before they join a class (CLS-3).
 3. Teachers see only their own class. Public boards show display names only.
 4. Data stays on the Pi. There is no third-party analytics or external service.
+5. The dashboard's per-answer data (ANL-2) exists only for logged-in members of the class who played a game hosted for it. It holds no IP, device or free-text data, and the privacy preview names it before the student joins.
 
 ## 13. Ethics considerations (Computer Ethics)
 
@@ -323,6 +402,8 @@ Not yet in the API: create quiz, start game, submit answer, game state (see Q7).
   4. About 35-45 s per question.
 
   This is a small sample and a small model, so treat it as a warning and not a measurement. It supports keeping teacher review available, and turning `REQUIRE_TEACHER_REVIEW` on for open-ended questions ("name a...", numbers, lists), where more than one answer can be right (Q15).
+- **Class analytics (2026-10-13):** `tests/test_analytics.py` covers response recording (member, guest, no-class lobby, recorder failure), aggregation math on a hand-computed fixture, the minimum-data and 50% boundary rules, growth trends, cross-teacher and student denial, the migration on an old database, the seed script's refusals, and 150 parallel dashboard requests. Browser-checked at 1280 px and 375 px in normal and high-contrast, with no console errors, every chart toggled to its table, and a game played end to end by a logged-in member and a guest. Contrast was measured on the CSS variables the charts use (text pairs 8.0:1 or better, control outlines 4.4:1 or better).
+- **Live game, admin and settings (2026-11-08):** `tests/test_live.py` (engine: lobbies, phases, timers on a controllable clock, scoring, ranking and ties, awards, finisher, player state), `tests/test_manage.py` (quizzes, saved scores and banking, admin tools, host lock, 30 phones over HTTP), 181 tests in total. A browser run (Playwright, real Chrome) covered admin, quiz building, a host screen plus three phones through a whole class game, the audio engine (music cues lobby, play, board, podium; opt-in on a phone), the Settings panel and persistence across pages, contrast for all themes, and no horizontal scroll at 375 px on every page: 86 checks, no unexpected console errors. Load: 60 simulated phones, 0 errors.
 - **Planned:** timing on a real Pi 3/4, a larger answer-quality sample with the model the Pi will actually run, a multi-device live game, and an accessibility pass with a screen reader.
 
 ## 15. Phasing
@@ -352,7 +433,10 @@ Deadlines are not tracked in this document (decision, section 18.1).
 - **Working in a browser:** front page (join code box, How to Play, live leaderboard, login/sign-up, account chip, text size, high contrast).
 - **Working via console and tests only:** the full game with power-ups and banking.
 - **Backend done, no screens:** classes, teacher report and CSV, power-up switch (off by default), outfit roll and equip, answer verification and review rules.
-- **Not started:** web game (lobby, play, results), create quiz, homes, dashboard, shop, PDF export.
+- **Built since:** web game (host and join lobby, question rounds, results), question bank page, admin overview, and the teacher Class Dashboard fed by recorded answers (ANL).
+- **Finished since (2026-11-08):** the Sprint 4 and 5 scope: admin tools (accounts, running games, host lock), quizzes (build, edit, start, delete), saved player scores with CSV, music and sound effects, a Settings panel on every page (three themes, high contrast, text size, reduce motion, sound), a per-question leaderboard with podium and MVP and other awards, and many simultaneous multiplayer lobbies.
+- **Power-ups in the web game (2026-11-08):** built. `tests/test_powerups.py` (31 tests: off by default and engine-enforced, rank pricing and ties, the three effects, buying windows, and the class switch over HTTP) and a real-browser run (36 checks) with a class game with the switch off, then on.
+- **Not started:** student and teacher home pages, class settings screen (the power-up switch is on the host setup screen), outfit shop and profile screens, PDF/print export, the Review Answers screen, AI-written wrong answers from the web UI.
 - **Known gaps:** the difficulty setting (1-5) and the Volume/Vibrations settings are wireframed but have no effect yet, and the Review Answers screen and its API do not exist yet, so verification only runs in the engine and console game.
 
 ---

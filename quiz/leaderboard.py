@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """Global leaderboard, ranked by lifetime points so spending never drops you."""
 import time
 

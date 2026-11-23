@@ -1,3 +1,4 @@
+// Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 "use strict";
 /* Shared avatar SVG renderer. Used by the main app, the host screen, and the
    join screen, so all three draw the same look from one place. */

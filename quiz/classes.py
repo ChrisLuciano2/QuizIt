@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """Classrooms: a teacher's join code, roster, power-up switch and progress report."""
 import csv
 import io
@@ -14,8 +15,12 @@ CODE_CHARS = "ACDEFGHJKLMNPQRTUVWXY346789"
 # Shown to a student before they join, so they know what the teacher can see.
 PRIVACY_NOTE = ("Your teacher will see your display name, your score in this "
                 "class's games, how many games you played, and when you last "
-                "played. They cannot see your other classes, your password, "
-                "or your outfits.")
+                "played. When you log in and answer questions in this class's "
+                "live games, your teacher also sees, for each answer: the "
+                "question, the answer you picked, whether it was right, how "
+                "many seconds it took, and when. Playing as a guest records "
+                "none of this. They cannot see your other classes, your "
+                "password, or your outfits.")
 
 
 class ClassError(Exception):
@@ -100,6 +105,11 @@ def list_for(conn, user):
         "ORDER BY m.joined DESC", (user["id"],)).fetchall()
     return [{"id": r["id"], "name": r["name"], "teacher": r["teacher"],
              "powerups_enabled": bool(r["powerups_enabled"])} for r in rows]
+
+
+def is_member(conn, user_id, class_id):
+    return conn.execute("SELECT 1 FROM class_members WHERE class_id = ? AND "
+                        "user_id = ?", (class_id, user_id)).fetchone() is not None
 
 
 def _own(conn, user, class_id):

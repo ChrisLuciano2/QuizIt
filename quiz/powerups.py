@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """Power-ups bought with in-game score, priced by how far ahead you are.
 
 Leaders pay more and trailing players pay less, so an early lead can't snowball

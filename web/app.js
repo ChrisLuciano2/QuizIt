@@ -1,3 +1,4 @@
+// Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 "use strict";
 
 const $ = (s) => document.querySelector(s);
@@ -63,6 +64,8 @@ function renderAccount() {
       el("button", { type: "button", onclick: logout }, "Log out")));
   }
   $("#admin-btn").hidden = !(u && u.role === "admin");
+  const staff = !!(u && (u.role === "teacher" || u.role === "admin"));
+  ["#dash-btn", "#quiz-btn", "#bank-btn", "#scores-btn"].forEach((id) => { $(id).hidden = !staff; });
   const roll = $("#roll-line");
   if (u) {
     const need = state.cost - u.points;
@@ -173,9 +176,9 @@ document.querySelectorAll("[data-go]").forEach((b) => {
 async function loadHow() {
   try {
     const p = await api("/api/powerups");
-    const names = { fifty_fifty: ["50/50", "Removes two wrong answers"],
-      time_freeze: ["Time freeze", "+5 seconds on the timer"],
-      double_points: ["Double points", "2x on your next correct answer"] };
+    const names = { fifty_fifty: ["50/50", "Removes wrong answers, keeps one"],
+      time_freeze: ["Time freeze", "+5 seconds for you"],
+      double_points: ["Double points", "Your next right answer scores twice"] };
     const table = $("#price-table");
     table.replaceChildren(el("tr", {}, el("th", {}, "Power-up"), el("th", {}, "Trailing"), el("th", {}, "Leading")));
     const round10 = (n) => Math.floor(n / 10 + 0.5) * 10;
@@ -185,29 +188,24 @@ async function loadHow() {
         el("td", {}, String(round10(base * p.min_mult))),
         el("td", {}, String(round10(base * p.max_mult)))));
     }
-    $("#price-note").textContent = "Prices scale with rank: the leader pays the most, last place the least.";
-  } catch (_) { /* dialog still explains the rules without the table */ }
+    $("#price-note").textContent = "Prices scale with rank: the leader pays the most, last place the least. Buying costs points, so it can cost you your lead.";
+  } catch (_) { /* the dialog still explains the rules without the table */ }
 }
 $("#how-btn").addEventListener("click", () => $("#how-dialog").showModal());
 
-/* ---------- display settings ---------- */
-let scale = Number(store("qi-scale")) || 100;
-function applyDisplay() {
-  document.documentElement.style.fontSize = scale + "%";
-  const hi = store("qi-contrast") === "high";
-  document.documentElement.dataset.contrast = hi ? "high" : "";
-  $("#contrast").setAttribute("aria-pressed", String(hi));
+/* ---------- display settings: the shared Settings panel (settings.js) owns these ---------- */
+function syncQuickButtons() {
+  $("#contrast").setAttribute("aria-pressed", String(QISettings.get("contrast") === "high"));
 }
-$("#text-up").addEventListener("click", () => { scale = Math.min(150, scale + 12.5); store("qi-scale", scale); applyDisplay(); });
-$("#text-down").addEventListener("click", () => { scale = Math.max(87.5, scale - 12.5); store("qi-scale", scale); applyDisplay(); });
-$("#contrast").addEventListener("click", () => {
-  store("qi-contrast", store("qi-contrast") === "high" ? "normal" : "high");
-  applyDisplay();
-});
+$("#text-up").addEventListener("click", () => QISettings.set("scale", Math.min(175, QISettings.get("scale") + 12.5)));
+$("#text-down").addEventListener("click", () => QISettings.set("scale", Math.max(87.5, QISettings.get("scale") - 12.5)));
+$("#contrast").addEventListener("click", () =>
+  QISettings.set("contrast", QISettings.get("contrast") === "high" ? "normal" : "high"));
+QISettings.onChange(syncQuickButtons);
 
 /* ---------- boot ---------- */
 (async function init() {
-  applyDisplay();
+  syncQuickButtons();
   try {
     const [o, me] = await Promise.all([api("/api/outfits"), api("/api/me")]);
     state.outfits = o.outfits;

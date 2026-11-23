@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuizIt — Quizzes</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="logo" href="/" aria-label="QuizIt home"><span class="logo-mark" aria-hidden="true">?</span>QuizIt</a>
+  <div class="bar-right"></div>
+</header>
+
+<main id="main" class="manage">
+  <section id="denied" class="hero-copy host-panel" hidden>
+    <p class="eyebrow">Quizzes</p>
+    <h1 id="denied-title">Log in as a teacher or admin</h1>
+    <p class="hint">Log in on the front page, then come back here.</p>
+    <a class="btn primary" href="/">Back to QuizIt</a>
+  </section>
+
+  <div id="app" hidden>
+    <p class="eyebrow">Quizzes</p>
+    <h1>Build and start a quiz</h1>
+    <p class="hint">A quiz is a named set of questions from the question bank, in the order you choose.
+      Start it from here and the host screen opens ready to go.</p>
+
+    <h2>Your quizzes</h2>
+    <div id="list"></div>
+
+    <h2 id="form-title">Build a quiz</h2>
+    <form id="quiz-form" novalidate>
+      <label for="q-name">Quiz name</label>
+      <input id="q-name" class="field" maxlength="60" autocomplete="off">
+      <div class="two-col" style="margin-top:14px">
+        <div>
+          <h3>Question bank</h3>
+          <div class="toolbar"><input type="search" id="filter" placeholder="Search questions" aria-label="Search questions" style="flex:1;min-width:10rem"></div>
+          <div class="check-list" id="avail" role="group" aria-label="Questions in the bank"></div>
+        </div>
+        <div>
+          <h3>In this quiz (<span id="sel-count">0</span>)</h3>
+          <ol class="sel-list" id="selected"></ol>
+          <p class="hint" id="sel-empty">Tick questions on the left to add them.</p>
+        </div>
+      </div>
+      <p class="error" id="q-error" role="alert"></p>
+      <div class="actions">
+        <button class="btn primary" type="submit" id="save-btn">Save quiz</button>
+        <button class="btn ghost" type="button" id="cancel-btn" hidden>Cancel edit</button>
+        <a class="btn ghost" href="questions.html">Edit the question bank</a>
+      </div>
+    </form>
+  </div>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="settings.js"></script>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+let bank = [], quizzes = [], selected = [], editing = null, user = null;
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  return data;
+}
+function h(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+  }
+  kids.forEach((c) => n.append(c));
+  return n;
+}
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3000);
+}
+const byId = (id) => bank.find((q) => q.id === id);
+
+/* ---------- list ---------- */
+function renderList() {
+  const box = $("#list");
+  box.replaceChildren();
+  if (!quizzes.length) { box.append(h("p", { class: "empty-state", text: "No quizzes yet. Build one below." })); return; }
+  quizzes.forEach((q) => {
+    const card = h("div", { class: "q-card" });
+    card.append(h("h3", { text: q.name }),
+      h("p", { class: "ans", text: `${q.questions} question${q.questions === 1 ? "" : "s"}` + (q.owner ? ` · by ${q.owner}` : "") }));
+    const actions = h("div", { class: "actions" });
+    actions.append(
+      h("a", { class: "btn primary", href: `host.html?quiz=${q.id}`, text: "Start this quiz" }),
+      btn("Edit", () => startEdit(q)),
+      btn("Delete", async () => {
+        if (!confirm(`Delete the quiz "${q.name}"? The questions stay in the bank.`)) return;
+        try { await api("/api/quizzes/delete", { id: q.id }); toast("Quiz deleted."); await load(); }
+        catch (e) { toast(e.message); }
+      }, "ghost"));
+    card.append(actions);
+    box.append(card);
+  });
+}
+function btn(text, fn, cls) {
+  const b = h("button", { type: "button", class: "btn " + (cls || ""), text });
+  b.addEventListener("click", fn);
+  return b;
+}
+
+/* ---------- builder ---------- */
+function renderAvail() {
+  const f = $("#filter").value.trim().toLowerCase();
+  const box = $("#avail");
+  box.replaceChildren();
+  const rows = bank.filter((q) => !f || q.text.toLowerCase().includes(f) || (q.topic || "").toLowerCase().includes(f));
+  if (!rows.length) box.append(h("p", { class: "empty-state", text: bank.length ? "No questions match." : "The question bank is empty. Add questions first." }));
+  rows.forEach((q) => {
+    const cb = h("input", { type: "checkbox" });
+    cb.checked = selected.includes(q.id);
+    cb.addEventListener("change", () => {
+      if (cb.checked) selected.push(q.id); else selected = selected.filter((x) => x !== q.id);
+      renderSelected();
+    });
+    box.append(h("label", {}, cb, h("span", { text: q.text + (q.topic ? `  (${q.topic})` : "") + `  · ${q.choices} choices` })));
+  });
+}
+function renderSelected() {
+  const ol = $("#selected");
+  ol.replaceChildren();
+  $("#sel-count").textContent = selected.length;
+  $("#sel-empty").hidden = selected.length > 0;
+  selected.forEach((id, i) => {
+    const q = byId(id);
+    const li = h("li", {}, h("span", { text: String(i + 1) + "." }), h("span", { text: q ? q.text : "(missing question)" }));
+    const tools = h("span", { style: "display:flex;gap:4px" });
+    const up = h("button", { type: "button", class: "mini-btn", "aria-label": `Move question ${i + 1} up`, text: "↑" });
+    const down = h("button", { type: "button", class: "mini-btn", "aria-label": `Move question ${i + 1} down`, text: "↓" });
+    const rm = h("button", { type: "button", class: "mini-btn danger", "aria-label": `Remove question ${i + 1}`, text: "×" });
+    up.disabled = i === 0; down.disabled = i === selected.length - 1;
+    up.addEventListener("click", () => { [selected[i - 1], selected[i]] = [selected[i], selected[i - 1]]; renderSelected(); renderAvail(); });
+    down.addEventListener("click", () => { [selected[i + 1], selected[i]] = [selected[i], selected[i + 1]]; renderSelected(); renderAvail(); });
+    rm.addEventListener("click", () => { selected = selected.filter((x) => x !== id); renderSelected(); renderAvail(); });
+    tools.append(up, down, rm);
+    li.append(tools);
+    ol.append(li);
+  });
+}
+function startEdit(q) {
+  editing = q.id;
+  $("#form-title").textContent = "Edit quiz";
+  $("#q-name").value = q.name;
+  selected = q.question_ids.filter((id) => byId(id));
+  $("#save-btn").textContent = "Save changes";
+  $("#cancel-btn").hidden = false;
+  renderAvail(); renderSelected();
+  $("#q-name").scrollIntoView({ behavior: "smooth", block: "center" });
+  $("#q-name").focus();
+}
+function reset() {
+  editing = null; selected = [];
+  $("#q-name").value = "";
+  $("#form-title").textContent = "Build a quiz";
+  $("#save-btn").textContent = "Save quiz";
+  $("#cancel-btn").hidden = true;
+  $("#q-error").textContent = "";
+  renderAvail(); renderSelected();
+}
+$("#cancel-btn").addEventListener("click", reset);
+$("#filter").addEventListener("input", renderAvail);
+$("#quiz-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#q-error").textContent = "";
+  const body = { name: $("#q-name").value, question_ids: selected };
+  try {
+    if (editing) await api("/api/quizzes/update", { id: editing, ...body });
+    else await api("/api/quizzes", body);
+    toast("Quiz saved.");
+    reset();
+    await load();
+  } catch (err) { $("#q-error").textContent = err.message; }
+});
+
+async function load() {
+  quizzes = (await api("/api/quizzes")).quizzes;
+  bank = (await api("/api/questions")).questions;
+  renderList(); renderAvail(); renderSelected();
+}
+
+(async function init() {
+  try {
+    user = (await api("/api/me")).user;
+    if (!user) { $("#denied").hidden = false; return; }
+    if (user.role !== "teacher" && user.role !== "admin") {
+      $("#denied-title").textContent = "Only teachers and the admin can build quizzes";
+      $("#denied").hidden = false; return;
+    }
+    $("#app").hidden = false;
+    await load();
+  } catch (_) { $("#denied").hidden = false; }
+})();
+</script>
+</body>
+</html>

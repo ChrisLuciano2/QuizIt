@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """Registration, login and sessions. Passwords are salted scrypt hashes."""
 import hashlib
 import hmac

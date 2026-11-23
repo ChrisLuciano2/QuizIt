@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 import random
 import unittest
 

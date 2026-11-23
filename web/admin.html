@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuizIt — Admin</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="logo" href="/" aria-label="QuizIt home"><span class="logo-mark" aria-hidden="true">?</span>QuizIt</a>
+  <div class="bar-right"><span class="live" id="admin-status">Admin</span></div>
+</header>
+
+<main id="main" class="manage">
+  <section id="denied" class="hero-copy host-panel" hidden>
+    <p class="eyebrow">Admin panel</p>
+    <h1>Log in as the admin</h1>
+    <p class="hint">The first account created on this Pi is the admin.</p>
+    <a class="btn primary" href="/">Back to QuizIt</a>
+  </section>
+
+  <div id="panel" hidden>
+    <p class="eyebrow">Admin panel</p>
+    <h1>This Pi at a glance</h1>
+    <div class="stat-grid" id="stats"></div>
+    <p class="hint" id="join-info"></p>
+
+    <div class="toolbar">
+      <a class="btn primary" href="host.html">Host a game</a>
+      <a class="btn" href="quizzes.html">Quizzes</a>
+      <a class="btn" href="questions.html">Question bank</a>
+      <a class="btn" href="scores.html">Saved scores</a>
+      <a class="btn" href="teacher.html">Class dashboard</a>
+    </div>
+
+    <section class="panel" aria-labelledby="h-games">
+      <h2 id="h-games">Games running now</h2>
+      <div id="lobbies"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-set">
+      <h2 id="h-set">Settings</h2>
+      <label class="switch-row"><input type="checkbox" id="lock-host">
+        Only teachers and the admin can host games on this device</label>
+      <p class="hint">Off: anyone on the network can host a game from the front page (good for demos).
+        On: players still join with a code, but only logged-in teachers and you can start a lobby.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="h-users">
+      <h2 id="h-users">Accounts</h2>
+      <p class="hint">Change a role, set a new password (this logs them out), or delete an account.
+        The admin account itself can't be changed here.</p>
+      <div class="toolbar"><input type="search" id="user-filter" placeholder="Search accounts" aria-label="Search accounts"></div>
+      <div id="users"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="pw-dialog" aria-labelledby="pw-title">
+  <form method="dialog" class="dlg-x"><button aria-label="Close">&times;</button></form>
+  <h2 id="pw-title">Set a new password</h2>
+  <p id="pw-who" class="hint"></p>
+  <label for="pw-input">New password (at least 6 characters)</label>
+  <input id="pw-input" type="text" autocomplete="off" spellcheck="false">
+  <p class="error" id="pw-error" role="alert"></p>
+  <button class="btn primary wide" type="button" id="pw-save">Save new password</button>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="settings.js"></script>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+let users = [], pwTarget = null, timer = null;
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || "Something went wrong."); e.status = res.status; throw e; }
+  return data;
+}
+function h(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+  }
+  kids.forEach((c) => n.append(c));
+  return n;
+}
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3200);
+}
+function stat(label, value) { return h("div", { class: "stat" }, h("strong", { text: String(value) }), document.createTextNode(label)); }
+function table(caption, cols) {
+  const t = h("table", { class: "data-table stack" });
+  t.append(h("caption", { class: "sr-only", text: caption }));
+  const head = h("tr", {});
+  cols.forEach((c) => head.append(h("th", { scope: "col", text: c })));
+  t.append(h("thead", {}, head));
+  const tb = h("tbody", {});
+  t.append(tb);
+  return { t, tb };
+}
+
+/* ---------- overview + games ---------- */
+async function loadOverview() {
+  const o = await api("/api/admin/overview");
+  $("#stats").replaceChildren(
+    stat("admin", o.users.admin || 0), stat("teachers", o.users.teacher || 0), stat("students", o.users.student || 0),
+    stat("classes", o.classes), stat("questions in bank", o.questions), stat("quizzes", o.quizzes),
+    stat("games saved", o.live_games_saved), stat("games running", o.lobbies.length));
+  $("#lock-host").checked = o.host_requires_login;
+  const info = await fetch("/api/live/host-info").then((r) => r.json());
+  $("#join-info").textContent = `Players join at http://${info.ip}:${info.port}/join.html`;
+  renderLobbies(o.lobbies);
+}
+
+function renderLobbies(list) {
+  const box = $("#lobbies");
+  box.replaceChildren();
+  if (!list.length) { box.append(h("p", { class: "empty-state", text: "No games are running right now." })); return; }
+  const { t, tb } = table("Games running now", ["Code", "State", "Players", "Progress", "Quiz", ""]);
+  list.forEach((l) => {
+    const tr = h("tr", {});
+    tr.append(h("th", { scope: "row", text: l.code }),
+      h("td", { "data-label": "State" }, h("span", { class: "status-chip " + l.status, text: l.status })),
+      h("td", { "data-label": "Players", text: String(l.players) }),
+      h("td", { "data-label": "Progress", text: l.status === "playing" ? `Question ${l.question + 1} of ${l.questions}` : l.status === "ended" ? "Finished" : "Waiting to start" }),
+      h("td", { "data-label": "Quiz", text: l.quiz || "Whole bank" }));
+    const td = h("td", { "data-label": "" });
+    td.style.display = "flex"; td.style.gap = "8px"; td.style.flexWrap = "wrap";
+    if (l.status !== "ended") {
+      const end = h("button", { type: "button", class: "mini-btn", text: "End & save" });
+      end.setAttribute("aria-label", `End game ${l.code} and save its scores`);
+      end.addEventListener("click", async () => {
+        if (!confirm(`End game ${l.code} now? Its scores so far are saved.`)) return;
+        try { await api("/api/admin/lobbies/end", { code: l.code }); toast("Game ended."); loadOverview(); } catch (e) { toast(e.message); }
+      });
+      td.append(end);
+    }
+    const del = h("button", { type: "button", class: "mini-btn danger", text: "Delete" });
+    del.setAttribute("aria-label", `Delete game ${l.code}`);
+    del.addEventListener("click", async () => {
+      if (!confirm(`Delete game ${l.code}? Nothing is saved and players are disconnected.`)) return;
+      try { await api("/api/admin/lobbies/delete", { code: l.code }); toast("Game deleted."); loadOverview(); } catch (e) { toast(e.message); }
+    });
+    td.append(del);
+    tr.append(td);
+    tb.append(tr);
+  });
+  box.append(h("div", { class: "table-wrap" }, t));
+}
+
+$("#lock-host").addEventListener("change", async (e) => {
+  try { await api("/api/admin/settings", { host_requires_login: e.target.checked }); toast(e.target.checked ? "Hosting is limited to teachers and you." : "Anyone can host a game."); }
+  catch (err) { toast(err.message); e.target.checked = !e.target.checked; }
+});
+
+/* ---------- accounts ---------- */
+function renderUsers() {
+  const f = $("#user-filter").value.trim().toLowerCase();
+  const box = $("#users");
+  box.replaceChildren();
+  const rows = users.filter((u) => !f || u.name.toLowerCase().includes(f));
+  if (!rows.length) { box.append(h("p", { class: "empty-state", text: "No accounts match." })); return; }
+  const { t, tb } = table("Accounts", ["Name", "Role", "Points", "Classes", ""]);
+  rows.forEach((u) => {
+    const tr = h("tr", {});
+    tr.append(h("th", { scope: "row", text: u.name }));
+    const roleTd = h("td", { "data-label": "Role" });
+    if (u.role === "admin") roleTd.textContent = "admin";
+    else {
+      const sel = h("select", { class: "select", "aria-label": `Role for ${u.name}`, style: "margin:0;min-height:44px;width:auto" });
+      ["student", "teacher"].forEach((r) => { const o = h("option", { value: r, text: r }); if (r === u.role) o.selected = true; sel.append(o); });
+      sel.addEventListener("change", async () => {
+        try { await api("/api/admin/users/role", { id: u.id, role: sel.value }); toast(`${u.name} is now a ${sel.value}.`); await loadUsers(); }
+        catch (e) { toast(e.message); sel.value = u.role; }
+      });
+      roleTd.append(sel);
+    }
+    tr.append(roleTd,
+      h("td", { "data-label": "Points", text: `${u.points.toLocaleString()} (lifetime ${u.lifetime.toLocaleString()})` }),
+      h("td", { "data-label": "Classes", text: u.teaches ? `teaches ${u.teaches}` : (u.member_of ? `in ${u.member_of}` : "none") }));
+    const td = h("td", { "data-label": "" });
+    td.style.display = "flex"; td.style.gap = "8px"; td.style.flexWrap = "wrap";
+    if (u.role !== "admin") {
+      const pw = h("button", { type: "button", class: "mini-btn", text: "New password" });
+      pw.setAttribute("aria-label", `Set a new password for ${u.name}`);
+      pw.addEventListener("click", () => { pwTarget = u; $("#pw-who").textContent = `Account: ${u.name}. They will be logged out everywhere.`; $("#pw-input").value = ""; $("#pw-error").textContent = ""; $("#pw-dialog").showModal(); $("#pw-input").focus(); });
+      const del = h("button", { type: "button", class: "mini-btn danger", text: "Delete" });
+      del.setAttribute("aria-label", `Delete the account ${u.name}`);
+      del.addEventListener("click", async () => {
+        if (!confirm(`Delete ${u.name} and everything tied to the account (points, outfits, class membership, answers)? This cannot be undone.`)) return;
+        try { await api("/api/admin/users/delete", { id: u.id }); toast("Account deleted."); await loadUsers(); loadOverview(); } catch (e) { toast(e.message); }
+      });
+      td.append(pw, del);
+    }
+    tr.append(td);
+    tb.append(tr);
+  });
+  box.append(h("div", { class: "table-wrap" }, t));
+}
+let usersJson = "";
+async function loadUsers() {
+  const fresh = (await api("/api/admin/users")).users;
+  const j = JSON.stringify(fresh);
+  if (j === usersJson) return;                 // nothing changed: don't redraw open dropdowns
+  usersJson = j; users = fresh; renderUsers();
+}
+$("#user-filter").addEventListener("input", renderUsers);
+$("#pw-save").addEventListener("click", async () => {
+  try {
+    await api("/api/admin/users/reset", { id: pwTarget.id, password: $("#pw-input").value });
+    $("#pw-dialog").close(); toast(`Password changed for ${pwTarget.name}.`);
+  } catch (e) { $("#pw-error").textContent = e.message; }
+});
+
+(async function init() {
+  try {
+    await loadOverview();
+    await loadUsers();
+    $("#panel").hidden = false;
+    timer = setInterval(() => { loadOverview().catch(() => {}); loadUsers().catch(() => {}); }, 3000);
+  } catch (e) { $("#denied").hidden = false; }
+})();
+</script>
+</body>
+</html>

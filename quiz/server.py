@@ -1,14 +1,17 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """Web server: static front end plus a small JSON API. Standard library only."""
 import json
 import mimetypes
 import re
 import sys
+import threading
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import auth, classes, config, db, leaderboard, live, outfits, powerups
+from . import (admin, analytics, auth, bank, classes, config, db, leaderboard, live,
+               outfits, powerups, quizzes, scores)
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 COOKIE = "quizit_session"
@@ -23,7 +26,13 @@ def public_user(conn, row):
             "owned": owned}
 
 
+STAFF = ("teacher", "admin")
+DB_LOCK = threading.RLock()
+
+
 def make_handler(conn):
+    bank.seed(conn)
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "QuizIt"
 
@@ -71,9 +80,84 @@ def make_handler(conn):
             return (f"{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; "
                     f"Max-Age={max_age}")
 
+        def require(self, roles):
+            """The logged-in user if their role is allowed, else send the error."""
+            row = self.user()
+            if not row:
+                self.send_json(401, {"error": "Log in first."})
+            elif row["role"] not in roles:
+                self.send_json(403, {"error": "That needs a teacher or admin account."
+                                     if "teacher" in roles else
+                                     "That needs the admin account."})
+            else:
+                return row
+            return None
+
         # -- routes -------------------------------------------------------
+        # One SQLite connection is shared by every handler thread, and SQLite
+        # misuses its API when two threads drive it at once (seen as random 401s
+        # and dropped connections when a page fires several requests together).
+        # API calls run one at a time; static files do not touch the database.
         def do_GET(self):
+            if self.path.startswith("/api/"):
+                with DB_LOCK:
+                    return self._get()
+            return self._get()
+
+        def do_POST(self):
+            with DB_LOCK:
+                return self._post()
+
+        def _get(self):
             path = self.path.split("?")[0]
+            if path == "/api/questions":
+                if self.require(STAFF):
+                    self.send_json(200, {"questions": bank.list_all(conn),
+                                         "min_choices": config.MIN_CHOICES,
+                                         "max_choices": config.MAX_CHOICES})
+                return
+            if path == "/api/quizzes":
+                row = self.require(STAFF)
+                if row:
+                    self.send_json(200, {"quizzes": quizzes.list_quizzes(conn, row)})
+                return
+            if path == "/api/games" or path.startswith("/api/games/"):
+                return self.games_get(path)
+            if path == "/api/admin/users":
+                if self.require(("admin",)):
+                    self.send_json(200, {"users": admin.list_users(conn)})
+                return
+            if path == "/api/admin/lobbies":
+                if self.require(("admin",)):
+                    self.send_json(200, {"lobbies": live.snapshot_all()})
+                return
+            if path == "/api/admin/settings":
+                if self.require(("admin",)):
+                    self.send_json(200, {"host_requires_login":
+                                         admin.host_requires_login(conn)})
+                return
+            if path == "/api/settings":     # what a host page needs to know
+                return self.send_json(200, {"host_requires_login":
+                                            admin.host_requires_login(conn)})
+            if path == "/api/admin/overview":
+                if self.require(("admin",)):
+                    roles = {r["role"]: r["n"] for r in conn.execute(
+                        "SELECT role, COUNT(*) AS n FROM users GROUP BY role")}
+                    self.send_json(200, {
+                        "users": roles,
+                        "classes": conn.execute(
+                            "SELECT COUNT(*) FROM classes").fetchone()[0],
+                        "questions": len(bank.list_all(conn)),
+                        "games_banked": conn.execute(
+                            "SELECT COUNT(*) FROM games").fetchone()[0],
+                        "lobbies": live.snapshot_all(),
+                        "live_games_saved": conn.execute(
+                            "SELECT COUNT(*) FROM live_games").fetchone()[0],
+                        "quizzes": conn.execute(
+                            "SELECT COUNT(*) FROM quizzes").fetchone()[0],
+                        "host_requires_login": admin.host_requires_login(conn),
+                        "port": config.PORT})
+                return
             if path == "/api/me":
                 row = self.user()
                 return self.send_json(200, {"user": public_user(conn, row)
@@ -101,6 +185,24 @@ def make_handler(conn):
                 return self.send_json(200, live.host_info())
             self.serve_static(path)
 
+        def games_get(self, path):
+            row = self.require(STAFF)
+            if not row:
+                return
+            try:
+                if path == "/api/games":
+                    return self.send_json(200, {"games": scores.list_games(conn, row)})
+                m = re.fullmatch(r"/api/games/(\d+)(\.csv)?", path)
+                if not m:
+                    return self.send_json(404, {"error": "Not found."})
+                gid = int(m.group(1))
+                if m.group(2):
+                    return self.send_csv(scores.game_csv(conn, row, gid),
+                                         f"game-{gid}-scores.csv")
+                return self.send_json(200, scores.get_game(conn, row, gid))
+            except scores.ScoresError as e:
+                self.send_json(400, {"error": str(e)})
+
         def class_get(self, path):
             row = self.user()
             if not row:
@@ -109,6 +211,19 @@ def make_handler(conn):
                 if path == "/api/classes":
                     return self.send_json(
                         200, {"classes": classes.list_for(conn, row)})
+                m = re.fullmatch(
+                    r"/api/classes/(\d+)/analytics/"
+                    r"(attention|questions|topics|growth|participation)"
+                    r"(?:/(\d+))?", path)
+                if m:
+                    cid, view, qid = int(m.group(1)), m.group(2), m.group(3)
+                    if view == "questions" and qid:
+                        data = analytics.question_detail(conn, row, cid, int(qid))
+                    elif qid:
+                        return self.send_json(404, {"error": "Not found."})
+                    else:
+                        data = getattr(analytics, view)(conn, row, cid)
+                    return self.send_json(200, data)
                 if path == "/api/classes/preview":
                     code = parse_qs(urlparse(self.path).query).get("code", [""])[0]
                     return self.send_json(200, classes.preview(conn, code))
@@ -123,7 +238,7 @@ def make_handler(conn):
             except classes.ClassError as e:
                 self.send_json(400, {"error": str(e)})
 
-        def do_POST(self):
+        def _post(self):
             path = self.path.split("?")[0]
             body = self.read_json()
             try:
@@ -145,7 +260,10 @@ def make_handler(conn):
                     return self.send_json(200, {"ok": True},
                                           self.session_cookie("", 0))
                 if path in ("/api/live/host", "/api/live/join",
-                           "/api/live/avatar", "/api/live/end"):
+                           "/api/live/avatar", "/api/live/end",
+                           "/api/live/start", "/api/live/answer",
+                           "/api/live/next", "/api/live/delete",
+                           "/api/live/me", "/api/live/kick", "/api/live/buy"):
                     return self.live_post(path, body)
                 row = self.user()
                 if not row:
@@ -167,30 +285,171 @@ def make_handler(conn):
                 elif path == "/api/equip":
                     outfits.equip(conn, row["id"], body.get("outfit"))
                     result = {}
+                elif path in ("/api/questions", "/api/questions/update",
+                              "/api/questions/delete"):
+                    if row["role"] not in STAFF:
+                        return self.send_json(
+                            403, {"error": "That needs a teacher or admin account."})
+                    result = self.bank_post(path, body)
+                elif path in ("/api/quizzes", "/api/quizzes/update", "/api/quizzes/delete"):
+                    if row["role"] not in STAFF:
+                        return self.send_json(
+                            403, {"error": "That needs a teacher or admin account."})
+                    result = self.quiz_post(row, path, body)
+                elif path.startswith("/api/admin/"):
+                    if row["role"] != "admin":
+                        return self.send_json(
+                            403, {"error": "That needs the admin account."})
+                    result = self.admin_post(row, path, body)
                 else:
                     return self.send_json(404, {"error": "Not found."})
                 fresh = auth.user_for_token(conn, self.token())
                 return self.send_json(200, {**result,
                                             "user": public_user(conn, fresh)})
-            except (auth.AuthError, classes.ClassError, ValueError) as e:
+            except (auth.AuthError, classes.ClassError, bank.BankError, quizzes.QuizError,
+                    admin.AdminError, live.LiveError, ValueError) as e:
                 self.send_json(400, {"error": str(e)})
 
+        def quiz_post(self, row, path, body):
+            qid = body.get("id")
+            if path == "/api/quizzes":
+                return {"quiz": quizzes.create(conn, row, body.get("name"),
+                                               body.get("question_ids"))}
+            if not isinstance(qid, int) or isinstance(qid, bool):
+                raise quizzes.QuizError("Give the quiz id.")
+            if path == "/api/quizzes/update":
+                return {"quiz": quizzes.update(conn, row, qid, body.get("name"),
+                                               body.get("question_ids"))}
+            quizzes.delete(conn, row, qid)
+            return {}
+
+        def admin_post(self, row, path, body):
+            uid = body.get("id")
+            if path == "/api/admin/users/role":
+                admin.set_role(conn, row, uid, body.get("role"))
+            elif path == "/api/admin/users/reset":
+                admin.reset_password(conn, row, uid, body.get("password"))
+            elif path == "/api/admin/users/delete":
+                admin.delete_user(conn, row, uid)
+            elif path == "/api/admin/lobbies/end":
+                live.force_end(body.get("code"), self.finisher)
+            elif path == "/api/admin/lobbies/delete":
+                live.force_delete(body.get("code"))
+            elif path == "/api/admin/settings":
+                if not isinstance(body.get("host_requires_login"), bool):
+                    raise admin.AdminError("That setting must be on or off.")
+                admin.set_setting(conn, "host_requires_login",
+                                  "1" if body["host_requires_login"] else "0")
+            else:
+                raise admin.AdminError("Not found.")
+            return {}
+
+        def finisher(self, summary):
+            scores.save_game(conn, summary)
+
+        def bank_post(self, path, body):
+            qid = body.get("id")
+            if path == "/api/questions":
+                return {"question": bank.create(
+                    conn, body.get("text"), body.get("correct"), body.get("wrong"),
+                    body.get("topic"))}
+            if not isinstance(qid, int) or isinstance(qid, bool):
+                raise bank.BankError("Give the question id.")
+            if path == "/api/questions/update":
+                return {"question": bank.update(
+                    conn, qid, body.get("text"), body.get("correct"),
+                    body.get("wrong"), body.get("topic"))}
+            bank.delete(conn, qid)
+            return {}
+
         def live_post(self, path, body):
-            """Guest-facing live lobby: no account needed to host or join."""
+            """Live lobbies. Guests can host and join with no account (unless the admin
+            turned that off). A logged-in teacher may host for one of their classes. A
+            logged-in player is linked to their account so the score is banked, and a
+            member of the lobby's class also has their answers recorded for the dashboard."""
             try:
+                row = self.user()
                 if path == "/api/live/host":
-                    return self.send_json(200, live.host_new())
+                    if admin.host_requires_login(conn) and (
+                            not row or row["role"] not in STAFF):
+                        return self.send_json(403, {
+                            "error": "Only teachers and the admin can host games on this device."})
+                    host_uid = row["id"] if row else None
+                    class_id = body.get("class_id")
+                    if class_id is None:    # a guest game: the default (off) applies
+                        return self.send_json(200, live.host_new(
+                            None, host_uid, config.POWERUPS_DEFAULT))
+                    if not row:
+                        return self.send_json(401, {"error": "Log in first."})
+                    if not isinstance(class_id, int) or isinstance(class_id, bool):
+                        raise classes.ClassError("Class not found.")
+                    cls = classes._own(conn, row, class_id)
+                    out = live.host_new(class_id, host_uid,
+                                        classes.powerups_enabled(conn, class_id))
+                    out["class"] = {"id": cls["id"], "name": cls["name"],
+                                    "powerups": bool(cls["powerups_enabled"])}
+                    return self.send_json(200, out)
                 if path == "/api/live/join":
-                    return self.send_json(
-                        200, live.join(body.get("code"), body.get("name")))
+                    class_id = live.class_id_of(body.get("code"))
+                    uid, member = None, False
+                    if row:
+                        uid = row["id"]
+                        member = (class_id is not None and row["role"] == "student"
+                                  and classes.is_member(conn, row["id"], class_id))
+                    out = live.join(body.get("code"), body.get("name"), uid, member,
+                                    row["outfit"] if row else None)
+                    out["counts_for_class"] = member
+                    out["class_game"] = class_id is not None
+                    out["signed_in"] = row is not None
+                    if member:
+                        out["class_name"] = classes.get_class(conn, class_id)["name"]
+                    return self.send_json(200, out)
+                if path == "/api/live/me":
+                    return self.send_json(200, live.player_state(
+                        body.get("code"), body.get("player_token")))
+                if path == "/api/live/buy":
+                    return self.send_json(200, live.buy(
+                        body.get("code"), body.get("player_token"), body.get("kind")))
                 if path == "/api/live/avatar":
                     return self.send_json(200, live.set_avatar(
                         body.get("code"), body.get("player_token"),
                         body.get("outfit")))
+                if path == "/api/live/kick":
+                    return self.send_json(200, live.kick(
+                        body.get("code"), body.get("host_token"), body.get("name")))
                 if path == "/api/live/end":
                     return self.send_json(200, live.end_game(
+                        body.get("code"), body.get("host_token"),
+                        finisher=self.finisher))
+                if path == "/api/live/start":
+                    quiz_id = body.get("quiz_id")
+                    quiz_name = None
+                    if quiz_id is not None:
+                        if not row or row["role"] not in STAFF:
+                            return self.send_json(
+                                403, {"error": "That needs a teacher or admin account."})
+                        if not isinstance(quiz_id, int) or isinstance(quiz_id, bool):
+                            raise quizzes.QuizError("Quiz not found.")
+                        quiz_name, qs = quizzes.questions_for(conn, row, quiz_id)
+                    else:
+                        qs = bank.pick(conn, body.get("ids"))
+                    return self.send_json(200, live.start_game(
+                        body.get("code"), body.get("host_token"), qs, quiz_name,
+                        bool(body.get("shuffle")), body.get("limit")))
+                if path == "/api/live/answer":
+                    return self.send_json(200, live.answer(
+                        body.get("code"), body.get("player_token"),
+                        body.get("choice"),
+                        recorder=lambda rec: analytics.record(conn, rec)))
+                if path == "/api/live/next":
+                    return self.send_json(200, live.next_question(
+                        body.get("code"), body.get("host_token"),
+                        finisher=self.finisher))
+                if path == "/api/live/delete":
+                    return self.send_json(200, live.delete_game(
                         body.get("code"), body.get("host_token")))
-            except live.LiveError as e:
+            except (live.LiveError, bank.BankError, classes.ClassError,
+                    quizzes.QuizError) as e:
                 self.send_json(400, {"error": str(e)})
 
         def serve_static(self, path):

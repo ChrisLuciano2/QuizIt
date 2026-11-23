@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """Talks to Ollama. Every request to the model goes through ask_json()."""
 import json
 import urllib.request

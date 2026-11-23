@@ -1,19 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-audio-default="phone">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QuizIt — Join</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header class="bar">
   <a class="logo" href="/" aria-label="QuizIt home">
     <span class="logo-mark" aria-hidden="true">?</span>QuizIt
   </a>
+  <div class="bar-right"><span id="sound-slot"></span></div>
 </header>
 
 <main id="main" class="host-main">
+  <p class="sr-only" id="sr-live" role="status" aria-live="polite"></p>
 
   <form id="code-view" class="hero-copy host-panel" novalidate>
     <p class="eyebrow">Join a game</p>
@@ -25,6 +29,7 @@
     </div>
     <label for="name">Your name</label>
     <div class="join-row"><input id="name" maxlength="16" autocomplete="off" placeholder="How you'll show up"></div>
+    <p class="hint" id="who-note"></p>
     <p class="error" id="code-error" role="alert"></p>
     <button class="btn primary wide" type="submit">Continue</button>
   </form>
@@ -32,47 +37,110 @@
   <section id="avatar-view" class="hero-copy host-panel" hidden>
     <p class="eyebrow">Almost in</p>
     <h1>Pick your avatar</h1>
-    <div class="avatar-grid" id="avatar-grid"></div>
+    <div class="avatar-grid" id="avatar-grid" role="radiogroup" aria-label="Avatar"></div>
     <button class="btn primary wide" type="button" id="avatar-continue">Join lobby</button>
   </section>
 
   <section id="wait-view" class="hero-copy host-panel" hidden>
-    <p class="eyebrow">You're in</p>
-    <h1>Waiting for the host to start…</h1>
+    <p class="eyebrow" id="wait-eyebrow">You're in</p>
+    <h1 id="wait-title">Waiting for the host to start…</h1>
     <div id="me-avatar"></div>
-    <p class="hint">Keep this screen open. It'll switch to results when the host ends the game.</p>
+    <p class="hint" id="count-note" role="status"></p>
+    <h2 class="players-title">In this game (<span id="roster-count">1</span>)</h2>
+    <ul class="roster" id="roster"></ul>
+    <p class="hint" id="pw-note"></p>
+    <p class="hint">Keep this screen open. Questions appear here when the host starts.</p>
+    <button class="btn ghost" type="button" id="leave-btn">Leave this game</button>
   </section>
 
-  <section id="results-view" class="hero-copy host-panel" hidden>
+  <section id="question-view" class="host-panel" hidden>
+    <div class="stage-top">
+      <span class="pill" id="q-count">Question 1</span>
+      <span class="pill" id="my-score">0 pts</span>
+    </div>
+    <div class="timer" id="timer" role="timer" aria-label="Time left"><i></i></div>
+    <h1 class="q-text" id="q-text">…</h1>
+    <div class="choices" id="choices" role="group" aria-label="Answers"></div>
+    <p class="spinner-note" id="q-status" role="status"></p>
+    <section class="shop" id="shop-q" aria-labelledby="shop-q-h" hidden>
+      <h2 id="shop-q-h">Power-ups</h2>
+      <p class="hint" id="shop-q-note"></p>
+      <div class="shop-row" id="shop-q-row"></div>
+    </section>
+  </section>
+
+  <section id="reveal-view" class="host-panel" hidden>
+    <div class="stage-top">
+      <span class="pill" id="r-count">Question 1</span>
+      <span class="pill" id="r-score">0 pts</span>
+    </div>
+    <div class="big-result" id="r-card">
+      <div class="glyph" id="r-glyph" aria-hidden="true"></div>
+      <h2 id="r-title"></h2>
+      <p class="pts" id="r-points"></p>
+      <p id="r-answer"></p>
+      <p id="r-streak"></p>
+    </div>
+    <p class="q-text" id="r-rank" style="font-size:1.3rem"></p>
+    <div id="r-board"></div>
+    <section class="shop" id="shop-r" aria-labelledby="shop-r-h" hidden>
+      <h2 id="shop-r-h">Power-ups for the next question</h2>
+      <p class="hint" id="shop-r-note"></p>
+      <div class="shop-row" id="shop-r-row"></div>
+    </section>
+    <p class="spinner-note">Waiting for the host…</p>
+  </section>
+
+  <section id="end-view" class="hero-copy host-panel" hidden>
     <p class="eyebrow">Game over</p>
-    <h1>Final Results</h1>
-    <ol class="podium" id="podium"></ol>
-    <a class="btn primary wide" href="/">Back to QuizIt</a>
+    <h1 id="e-title">Final results</h1>
+    <p class="big-result" id="e-me" style="display:block"></p>
+    <div id="e-podium"></div>
+    <h2>Awards</h2>
+    <div id="e-awards"></div>
+    <h2>Leaderboard</h2>
+    <div id="e-board"></div>
+    <div class="actions">
+      <button class="btn primary" type="button" id="again-btn">Join another game</button>
+      <a class="btn ghost" href="/">Back to QuizIt</a>
+    </div>
   </section>
-
 </main>
 
 <script src="avatar.js"></script>
+<script src="settings.js"></script>
+<script src="audio.js"></script>
+<script src="game-ui.js"></script>
 <script>
 "use strict";
 const $ = (s) => document.querySelector(s);
-let outfits = {}, code = null, playerToken = null, chosenOutfit = "classic", ended = false;
+const U = window.QIui;
+const STORE = "qi-join";
+let outfits = {}, code = null, token = null, myName = "", account = null, chosenOutfit = "classic";
+let builtFor = -1, deadline = 0, timerId = null, lastKey = "", pollTimer = null, over = false, lastCount = 0;
+const PW = { fifty_fifty: ["50/50", "removes wrong answers"], time_freeze: ["Time freeze", "+5 seconds"],
+             double_points: ["Double points", "next right answer scores twice"] };
+const PW_WHY = { ready: "Ready", points: "Not enough points", two_choices: "Needs 3+ choices" };
+const shopSig = {};
 
+QISettings.soundButton($("#sound-slot"));
+
+function remember(v) { try { v ? sessionStorage.setItem(STORE, JSON.stringify(v)) : sessionStorage.removeItem(STORE); } catch (_) { /* private mode */ } }
+function recall() { try { return JSON.parse(sessionStorage.getItem(STORE) || "null"); } catch (_) { return null; } }
+function say(t) { $("#sr-live").textContent = ""; setTimeout(() => { $("#sr-live").textContent = t; }, 50); }
+function show(id) {
+  ["code-view", "avatar-view", "wait-view", "question-view", "reveal-view", "end-view"].forEach(
+    (s) => { $("#" + s).hidden = s !== id; });
+}
 async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  if (!res.ok) { const e = new Error(data.error || "Something went wrong."); e.status = res.status; throw e; }
   return data;
 }
 
-function show(id) {
-  ["code-view", "avatar-view", "wait-view", "results-view"].forEach(
-    (s) => { $("#" + s).hidden = s !== id; });
-}
-
+/* ---------- joining ---------- */
 $("#code-view").addEventListener("submit", async (e) => {
   e.preventDefault();
   const c = $("#code").value.trim().toUpperCase();
@@ -80,8 +148,15 @@ $("#code-view").addEventListener("submit", async (e) => {
   $("#code-error").textContent = "";
   try {
     const res = await api("/api/live/join", { code: c, name });
-    code = res.code;
-    playerToken = res.player_token;
+    code = res.code; token = res.player_token; myName = res.name;
+    remember({ code, token, name: myName });
+    $("#count-note").textContent = res.counts_for_class
+      ? `Your answers count for ${res.class_name}.`
+      : res.class_game
+        ? "This is a class game, but you are not logged in as a member of the class, so your answers are not recorded. Log in from the front page to count."
+        : (res.signed_in ? "Your points will be saved to your account." : "");
+    QIaudio.unlock(); QIaudio.sfx("join");
+    if (res.rejoined) { startPolling(); return; }
     renderAvatarGrid();
     show("avatar-view");
   } catch (err) {
@@ -96,11 +171,14 @@ function renderAvatarGrid() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "avatar-pick" + (id === chosenOutfit ? " chosen" : "");
+    btn.setAttribute("role", "radio");
+    btn.setAttribute("aria-checked", String(id === chosenOutfit));
+    btn.setAttribute("aria-label", outfits[id].name);
     btn.append(drawAvatar(id, outfits));
     btn.addEventListener("click", () => {
       chosenOutfit = id;
-      [...grid.children].forEach((c) => c.classList.remove("chosen"));
-      btn.classList.add("chosen");
+      [...grid.children].forEach((c) => { c.classList.remove("chosen"); c.setAttribute("aria-checked", "false"); });
+      btn.classList.add("chosen"); btn.setAttribute("aria-checked", "true");
     });
     grid.append(btn);
   });
@@ -108,51 +186,244 @@ function renderAvatarGrid() {
 
 $("#avatar-continue").addEventListener("click", async () => {
   try {
-    await api("/api/live/avatar", { code, player_token: playerToken, outfit: chosenOutfit });
-    $("#me-avatar").replaceChildren(drawAvatar(chosenOutfit, outfits));
-    show("wait-view");
-    poll();
-  } catch (e) {
-    alert(e.message);
-  }
+    await api("/api/live/avatar", { code, player_token: token, outfit: chosenOutfit });
+    startPolling();
+  } catch (e) { alert(e.message); }
 });
 
-function renderResults(results) {
-  const podium = $("#podium");
-  podium.replaceChildren();
-  results.forEach((p) => {
-    const li = document.createElement("li");
-    li.className = "podium-row";
-    li.append(drawAvatar(p.outfit, outfits, "sm"));
-    const nm = document.createElement("span");
-    nm.className = "nm";
-    nm.textContent = `${p.rank}. ${p.name}`;
-    const pt = document.createElement("span");
-    pt.className = "pt";
-    pt.textContent = p.score;
-    li.append(nm, pt);
-    podium.append(li);
-  });
-  show("results-view");
-}
+$("#leave-btn").addEventListener("click", () => { remember(null); over = true; location.href = "join.html"; });
+$("#again-btn").addEventListener("click", () => { remember(null); location.href = "join.html"; });
+
+/* ---------- the game ---------- */
+function startPolling() { over = false; clearTimeout(pollTimer); poll(); }
 
 async function poll() {
-  if (ended) return;
+  if (over) return;
+  let wait = 1500;
   try {
-    const st = await (await fetch(`/api/live/state?code=${code}`)).json();
-    if (st.status === "ended") {
-      ended = true;
-      return renderResults(st.results);
+    const st = await api("/api/live/me", { code, player_token: token });
+    wait = st.poll_ms || 1500;
+    render(st);
+  } catch (e) {
+    if (e.status === 400) {
+      over = true; remember(null);
+      show("wait-view");
+      $("#wait-eyebrow").textContent = "Game closed";
+      $("#wait-title").textContent = "This game has ended or was closed.";
+      $("#roster").replaceChildren();
+      return;
     }
-  } catch (e) { /* try again next tick */ }
-  setTimeout(poll, 1500);
+  }
+  pollTimer = setTimeout(poll, wait);
 }
 
+function render(st) {
+  const you = st.you;
+  myName = you.name;
+  $("#my-score").textContent = `${you.score.toLocaleString()} pts`;
+  $("#r-score").textContent = `${you.score.toLocaleString()} pts`;
+  const key = `${st.status}:${st.phase}:${st.question ? st.question.index : ""}`;
+  const changed = key !== lastKey;
+  lastKey = key;
+  if (st.status === "lobby") { renderWait(st, you, changed); return; }
+  if (st.status === "playing" && st.phase === "question") { renderQuestion(st, you, changed); return; }
+  if (st.status === "playing") { renderReveal(st, you, changed); return; }
+  renderEnd(st, you, changed);
+}
+
+function renderWait(st, you) {
+  show("wait-view");
+  $("#me-avatar").replaceChildren(drawAvatar(you.outfit, outfits));
+  $("#roster-count").textContent = st.players.length;
+  const ul = $("#roster");
+  ul.replaceChildren();
+  st.players.forEach((p) => {
+    const li = document.createElement("li");
+    const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = p.name;
+    li.append(drawAvatar(p.outfit, outfits, "sm"), nm);
+    ul.append(li);
+  });
+  $("#pw-note").textContent = st.powerups
+    ? "Power-ups are on in this game: spend points on 50/50, time freeze or double points. The leader pays the most."
+    : "";
+  QIaudio.music("lobby");
+  if (st.players.length > lastCount && lastCount) QIaudio.sfx("join");
+  lastCount = st.players.length;
+}
+
+function renderQuestion(st, you, changed) {
+  show("question-view");
+  const q = st.question;
+  if (builtFor !== q.index) {
+    builtFor = q.index;
+    $("#q-text").textContent = q.text;
+    const box = $("#choices");
+    box.replaceChildren();
+    box.className = "choices two-up";
+    q.choices.forEach((c, i) => {
+      const b = U.choiceCard(i, c, "button");
+      b.addEventListener("click", () => lock(i));
+      box.append(b);
+    });
+    deadline = performance.now() + q.seconds_left * 1000;
+    $("#q-count").textContent = `Question ${q.index + 1} of ${q.total}`;
+    Object.keys(shopSig).forEach((k) => delete shopSig[k]);
+    $("#q-status").textContent = "";
+    QIaudio.music("play"); QIaudio.sfx("start");
+    say(`Question ${q.index + 1} of ${q.total}. ${q.text}`);
+    if (!timerId) timerId = setInterval(tick, 200);
+    window._q = q;
+  }
+  // a time freeze bought mid-question moves this player's own deadline
+  const nd = performance.now() + q.seconds_left * 1000;
+  if (Math.abs(nd - deadline) > 1200) deadline = nd;
+  window._q = q;
+  const cards = [...document.querySelectorAll("#choices .choice-card")];
+  cards.forEach((c, i) => {
+    const gone = you.hidden.includes(i);
+    c.disabled = you.answered || gone;
+    c.classList.toggle("removed", gone);
+    c.classList.toggle("picked", you.answered && you.choice === i);
+    c.querySelector(".mark").textContent = gone ? "✗" : (you.answered && you.choice === i ? "✓" : "");
+    c.setAttribute("aria-label", gone ? `${q.choices[i]} (removed by your 50/50)` : q.choices[i]);
+  });
+  $("#q-status").textContent = you.answered ? "Answer locked in. Waiting for everyone…" : "";
+  renderShop("q", st, you);
+}
+
+async function lock(i) {
+  const cards = [...document.querySelectorAll("#choices .choice-card")];
+  cards.forEach((c, k) => { c.disabled = true; c.classList.toggle("picked", k === i); });
+  cards[i].querySelector(".mark").textContent = "✓";
+  $("#q-status").textContent = "Answer locked in. Waiting for everyone…";
+  try { await api("/api/live/answer", { code, player_token: token, choice: i }); QIaudio.sfx("tick"); }
+  catch (e) {
+    $("#q-status").textContent = e.message;
+    cards.forEach((c) => { c.disabled = false; });     // let them try again if it didn't go through
+  }
+  clearTimeout(pollTimer); poll();
+}
+
+function tick() {
+  const q = window._q;
+  if (!q || $("#question-view").hidden) return;
+  const left = Math.max(0, (deadline - performance.now()) / 1000);
+  $("#timer").firstElementChild.style.transform = `scaleX(${Math.min(1, left / q.seconds)})`;
+  $("#timer").classList.toggle("low", left <= 5);
+  $("#timer").setAttribute("aria-valuenow", String(Math.ceil(left)));
+}
+
+function renderReveal(st, you, changed) {
+  show("reveal-view");
+  const q = st.question, r = you.result || { answered: false, right: false, earned: 0, late: false };
+  $("#r-count").textContent = `Question ${q.index + 1} of ${q.total}`;
+  const card = $("#r-card");
+  card.classList.toggle("good", r.right);
+  card.classList.toggle("bad", !r.right);
+  $("#r-glyph").textContent = r.right ? "✓" : (r.answered ? "✗" : "⏱");
+  $("#r-title").textContent = r.right ? "Correct!" : (r.answered ? "Not quite" : "Time's up");
+  $("#r-points").textContent = r.right ? (r.late ? "Right, but too late for points" : `+${r.earned.toLocaleString()} points${r.doubled ? " (doubled!)" : ""}`) : "";
+  $("#r-answer").textContent = r.right ? "" : `The answer was: ${q.correct}`;
+  $("#r-streak").textContent = you.streak >= 2 ? `${you.streak} right in a row` : "";
+  const mv = you.moved || 0;
+  $("#r-rank").textContent = `You are ${U.ordinal(you.rank)} of ${you.of}` +
+    (mv > 0 ? ` (up ${mv})` : mv < 0 ? ` (down ${-mv})` : "");
+  U.board($("#r-board"), st.leaderboard, outfits, { limit: 5, me: myName });
+  renderShop("r", st, you);
+  if (changed) {
+    QIaudio.music("board");
+    QIaudio.sfx(r.right ? "correct" : "wrong");
+    say(`${$("#r-title").textContent}. ${$("#r-points").textContent} ${$("#r-answer").textContent} ${$("#r-rank").textContent}`);
+  }
+}
+
+function renderEnd(st, you, changed) {
+  over = true; clearInterval(timerId); timerId = null;
+  show("end-view");
+  remember(null);
+  const mine = st.results.find((r) => r.name === you.name) || { rank: you.rank, score: you.score, correct: 0, answered: 0, best_streak: 0 };
+  $("#e-me").textContent = `You finished ${U.ordinal(mine.rank)} of ${st.results.length} with ${mine.score.toLocaleString()} points` +
+    (mine.answered ? ` (${mine.correct} of ${mine.answered} right, best streak ${mine.best_streak}).` : ".");
+  U.podium($("#e-podium"), st.results, outfits);
+  U.awards($("#e-awards"), st.awards, you.name);
+  if (!st.awards || !st.awards.length) $("#e-awards").textContent = "No awards this time.";
+  U.board($("#e-board"), st.results.map((r) => ({ rank: r.rank, name: r.name, outfit: r.outfit, score: r.score })),
+    outfits, { limit: 10, me: you.name });
+  if (changed) {
+    QIaudio.music("podium"); QIaudio.sfx("fanfare");
+    say($("#e-me").textContent);
+  }
+}
+
+/* ---------- power-ups ---------- */
+function renderShop(which, st, you) {
+  const box = $("#shop-" + which), row = $("#shop-" + which + "-row"), note = $("#shop-" + which + "-note");
+  if (!you.shop) { box.hidden = true; shopSig[which] = ""; return; }
+  box.hidden = false;
+  const ready = you.active.map((k) => PW[k][0]);
+  const sig = JSON.stringify([you.shop, you.active, you.score]);
+  if (shopSig[which] === sig) return;
+  shopSig[which] = sig;
+  const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.kind : null;
+  row.replaceChildren();
+  Object.entries(you.shop).forEach(([kind, info]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "shop-btn" + (info.reason === "ready" ? " ready" : "");
+    b.dataset.kind = kind;
+    b.disabled = !!info.reason;
+    const name = document.createElement("b"); name.textContent = PW[kind][0];
+    const px = document.createElement("span"); px.className = "px";
+    px.textContent = info.reason === "ready" ? "Ready" : `${info.price} points`;
+    const why = document.createElement("span"); why.className = "why";
+    why.textContent = info.reason && info.reason !== "ready" ? PW_WHY[info.reason] : PW[kind][1];
+    b.append(name, px, why);
+    b.setAttribute("aria-label", `${PW[kind][0]}, ${info.price} points, ${PW[kind][1]}` + (info.reason ? `. ${PW_WHY[info.reason]}` : ""));
+    b.addEventListener("click", () => buyPower(kind, which));
+    row.append(b);
+  });
+  note.textContent = ready.length
+    ? (which === "r" ? "Ready for the next question: " : "Active now: ") + ready.join(", ")
+    : (which === "r" ? "Buy now and it works on the next question." : "Buy before you answer. The price depends on your rank: the leader pays the most.");
+  if (had) { const again = row.querySelector(`[data-kind="${had}"]:not([disabled])`); if (again) again.focus(); }
+}
+
+async function buyPower(kind, which) {
+  const note = $("#shop-" + which + "-note");
+  try {
+    const r = await api("/api/live/buy", { code, player_token: token, kind });
+    QIaudio.sfx("start");
+    note.textContent = `Bought ${PW[kind][0]} for ${r.price} points.`;
+    say(`Bought ${PW[kind][0]} for ${r.price} points.`);
+    Object.keys(shopSig).forEach((k) => delete shopSig[k]);
+  } catch (e) {
+    note.textContent = e.message;
+    say(e.message);
+  }
+  clearTimeout(pollTimer); poll();
+}
+
+/* ---------- start up ---------- */
 (async function init() {
-  const o = await fetch("/api/outfits").then((r) => r.json());
-  outfits = o.outfits;
+  try {
+    const [o, me] = await Promise.all([fetch("/api/outfits").then((r) => r.json()), api("/api/me")]);
+    outfits = o.outfits; account = me.user;
+    if (account && account.outfit && outfits[account.outfit]) chosenOutfit = account.outfit;
+  } catch (_) { /* the form still works */ }
   const params = new URLSearchParams(location.search);
   if (params.get("code")) $("#code").value = params.get("code").toUpperCase();
+  if (account) {
+    $("#name").value = account.name.slice(0, 16);
+    $("#who-note").textContent = `Signed in as ${account.name}. Your points are saved to your account.`;
+  } else {
+    $("#who-note").textContent = "Playing as a guest. Log in from the front page first if you want your points saved.";
+  }
+  const saved = recall();
+  if (saved && (!params.get("code") || params.get("code").toUpperCase() === saved.code)) {
+    code = saved.code; token = saved.token; myName = saved.name;
+    try { await api("/api/live/me", { code, player_token: token }); startPolling(); return; }
+    catch (_) { remember(null); }
+  }
+  show("code-view");
 })();
 </script>
 </body>

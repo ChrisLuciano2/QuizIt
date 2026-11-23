@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """A single quiz question and whether its answers are safe to play.
 
 Lifecycle of `status`:
@@ -15,6 +16,26 @@ from . import config
 from .text import same_answer
 
 
+def check_wrong(correct, wrong):
+    """Clean a hand-written wrong-answer list. Raises ValueError if unusable.
+
+    A question has MIN_CHOICES to MAX_CHOICES choices, so 1 to 3 wrong answers
+    beside the correct one, none repeating the correct answer or each other.
+    """
+    cleaned = [str(w).strip() for w in (wrong or []) if w and str(w).strip()]
+    if not config.MIN_WRONG <= len(cleaned) <= config.MAX_WRONG:
+        raise ValueError(
+            f"A question needs {config.MIN_CHOICES} to {config.MAX_CHOICES} "
+            f"choices: give {config.MIN_WRONG} to {config.MAX_WRONG} wrong "
+            "answers beside the correct one.")
+    for i, w in enumerate(cleaned):
+        if same_answer(w, correct) or any(
+                same_answer(w, other) for other in cleaned[:i]):
+            raise ValueError("Wrong answers must differ from the correct "
+                             "answer and from each other.")
+    return cleaned
+
+
 class Question:
     def __init__(self, text, correct, seconds=config.SECONDS_PER_QUESTION,
                  wrong=None):
@@ -30,7 +51,13 @@ class Question:
     def build(self, generator=None, verifier=None):
         """Fill and shuffle choices, then set status. Never raises for AI faults."""
         if self.manual_wrong:
-            self._set_choices(self.manual_wrong[:config.NUM_WRONG_ANSWERS])
+            try:
+                wrong = check_wrong(self.correct, self.manual_wrong)
+            except ValueError as e:
+                self.choices, self.status = [], "needs_review"
+                self.audit = [{"answer": "", "ok": False, "reason": str(e)}]
+                return
+            self._set_choices(wrong)
             self.status = "approved"          # a teacher wrote them
             return
         n = config.NUM_WRONG_ANSWERS
@@ -85,13 +112,7 @@ class Question:
     def approve(self, wrong=None):
         """Teacher sign-off. Optionally replace the wrong answers first."""
         if wrong is not None:
-            wrong = [w.strip() for w in wrong if w and w.strip()]
-            if len(wrong) != config.NUM_WRONG_ANSWERS or any(
-                    same_answer(w, self.correct) for w in wrong):
-                raise ValueError(
-                    f"Provide {config.NUM_WRONG_ANSWERS} wrong answers that "
-                    "differ from the correct answer.")
-            self._set_choices(wrong)
+            self._set_choices(check_wrong(self.correct, wrong))
         elif not self.choices:
             raise ValueError("Nothing to approve: add the wrong answers.")
         self.status = "approved"

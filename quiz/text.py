@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """Small text helpers shared by the answer generator and the verifier."""
 import re
 import unicodedata

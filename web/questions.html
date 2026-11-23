@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuizIt — Question bank</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="logo" href="/" aria-label="QuizIt home">
+    <span class="logo-mark" aria-hidden="true">?</span>QuizIt
+  </a>
+</header>
+
+<main id="main" class="host-main">
+
+  <section id="denied" class="hero-copy host-panel" hidden>
+    <p class="eyebrow">Question bank</p>
+    <h1 id="denied-title">Log in as a teacher or admin</h1>
+    <p class="hint">Log in on the front page, then come back here.</p>
+    <a class="btn primary" href="/">Back to QuizIt</a>
+  </section>
+
+  <section id="bank" class="hero-copy host-panel" hidden>
+    <p class="eyebrow">Question bank</p>
+    <h1>Build, edit and delete questions</h1>
+    <p class="hint">Each question is multiple choice with 2 to 4 choices: one correct answer
+      and 1 to 3 wrong answers. Hosted games play every question here.</p>
+    <div id="list"></div>
+
+    <h2 id="form-title">Add a question</h2>
+    <form id="q-form" class="q-form" novalidate>
+      <label for="q-text">Question</label>
+      <input id="q-text" maxlength="200" autocomplete="off">
+      <label for="q-correct">Correct answer</label>
+      <input id="q-correct" maxlength="80" autocomplete="off">
+      <label for="q-w1">Wrong answer 1 (required)</label>
+      <input id="q-w1" maxlength="80" autocomplete="off">
+      <label for="q-w2">Wrong answer 2 (optional)</label>
+      <input id="q-w2" maxlength="80" autocomplete="off">
+      <label for="q-w3">Wrong answer 3 (optional)</label>
+      <input id="q-w3" maxlength="80" autocomplete="off">
+      <label for="q-topic">Topic (optional, groups questions on the class dashboard)</label>
+      <input id="q-topic" maxlength="40" autocomplete="off">
+      <p class="error" id="q-error" role="alert"></p>
+      <div class="actions">
+        <button class="btn primary" type="submit" id="q-save">Add question</button>
+        <button class="btn ghost" type="button" id="q-cancel" hidden>Cancel edit</button>
+      </div>
+    </form>
+  </section>
+
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+let questions = [], editing = null;
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  return data;
+}
+
+function card(q) {
+  const div = document.createElement("div");
+  div.className = "q-card";
+  const h = document.createElement("h3");
+  h.textContent = q.text;
+  const ans = document.createElement("p");
+  ans.className = "ans";
+  const good = document.createElement("b");
+  good.textContent = q.correct;
+  ans.append("Correct: ", good, ` · Wrong: ${q.wrong.join(", ")} · ${q.choices} choices` +
+    (q.topic ? ` · Topic: ${q.topic}` : ""));
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  const edit = document.createElement("button");
+  edit.type = "button"; edit.className = "btn"; edit.textContent = "Edit";
+  edit.addEventListener("click", () => startEdit(q));
+  const del = document.createElement("button");
+  del.type = "button"; del.className = "btn ghost"; del.textContent = "Delete";
+  del.addEventListener("click", async () => {
+    if (!confirm("Delete this question?")) return;
+    try { await api("/api/questions/delete", { id: q.id }); await load(); }
+    catch (e) { $("#q-error").textContent = e.message; }
+  });
+  actions.append(edit, del);
+  div.append(h, ans, actions);
+  return div;
+}
+
+function render() {
+  const list = $("#list");
+  list.replaceChildren();
+  if (!questions.length) {
+    const p = document.createElement("p");
+    p.className = "hint";
+    p.textContent = "The bank is empty. Add a question below.";
+    list.append(p);
+  }
+  questions.forEach((q) => list.append(card(q)));
+}
+
+function startEdit(q) {
+  editing = q.id;
+  $("#form-title").textContent = "Edit question";
+  $("#q-text").value = q.text;
+  $("#q-correct").value = q.correct;
+  ["#q-w1", "#q-w2", "#q-w3"].forEach((id, i) => { $(id).value = q.wrong[i] || ""; });
+  $("#q-topic").value = q.topic || "";
+  $("#q-save").textContent = "Save changes";
+  $("#q-cancel").hidden = false;
+  $("#q-text").focus();
+}
+
+function resetForm() {
+  editing = null;
+  $("#q-form").reset();
+  $("#form-title").textContent = "Add a question";
+  $("#q-save").textContent = "Add question";
+  $("#q-cancel").hidden = true;
+  $("#q-error").textContent = "";
+}
+$("#q-cancel").addEventListener("click", resetForm);
+
+$("#q-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = {
+    text: $("#q-text").value, correct: $("#q-correct").value,
+    wrong: ["#q-w1", "#q-w2", "#q-w3"].map((id) => $(id).value).filter((v) => v.trim()),
+    topic: $("#q-topic").value,
+  };
+  try {
+    if (editing) await api("/api/questions/update", { id: editing, ...body });
+    else await api("/api/questions", body);
+    resetForm();
+    await load();
+  } catch (err) {
+    $("#q-error").textContent = err.message;
+  }
+});
+
+async function load() {
+  const data = await api("/api/questions");
+  questions = data.questions;
+  render();
+}
+
+(async function init() {
+  try {
+    const me = (await api("/api/me")).user;
+    if (!me) { $("#denied").hidden = false; return; }
+    if (me.role !== "teacher" && me.role !== "admin") {
+      $("#denied-title").textContent = "Only teachers and the admin can edit questions";
+      $("#denied").hidden = false;
+      return;
+    }
+    $("#bank").hidden = false;
+    await load();
+  } catch (e) {
+    $("#denied").hidden = false;
+  }
+})();
+</script>
+<script src="settings.js"></script>
+</body>
+</html>

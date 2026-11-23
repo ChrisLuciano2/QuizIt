@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """Outfit catalog and the loot-box roll. Play-points only, never real money."""
 import random
 

@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 from .game import Game
 from .inputs import ConsoleInput, InputSource
 from .llm import WrongAnswerGenerator

@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """Wrong-answer generation, the separate AI verifier, and the review rules."""
 import io
 import json
@@ -222,7 +223,9 @@ class QuestionReviewTests(unittest.TestCase):
         self.assertTrue(q.playable())
         q2 = Question("q", "Paris")
         q2.build(StubGen(fail=True), None)
-        for bad in (["Lyon", "Nice"], ["Lyon", "Nice", "paris"], ["Lyon", "Nice", " "]):
+        # 1-3 wrong answers are fine (2-4 choices); none, 4+, repeats are not
+        for bad in ([], ["Lyon", "Nice", "paris"], ["Lyon", "Lyon"], [" "],
+                    ["a", "b", "c", "d"]):
             with self.assertRaises(ValueError):
                 q2.approve(wrong=bad)
         q2.approve(wrong=["Lyon", "Nice", "Lille"])

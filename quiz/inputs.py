@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """Where answers come from. Add new subclasses for buttons or a web page."""
 from . import config, powerups
 

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuizIt — Saved scores</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="logo" href="/" aria-label="QuizIt home"><span class="logo-mark" aria-hidden="true">?</span>QuizIt</a>
+  <div class="bar-right"></div>
+</header>
+
+<main id="main" class="manage">
+  <section id="denied" class="hero-copy host-panel" hidden>
+    <p class="eyebrow">Saved scores</p>
+    <h1 id="denied-title">Log in as a teacher or admin</h1>
+    <p class="hint">Log in on the front page, then come back here.</p>
+    <a class="btn primary" href="/">Back to QuizIt</a>
+  </section>
+
+  <div id="app" hidden>
+    <p class="eyebrow">Saved scores</p>
+    <h1>Player scores from finished games</h1>
+    <p class="hint" id="scope-note"></p>
+
+    <section id="list-view">
+      <div id="games"></div>
+    </section>
+
+    <section id="detail-view" hidden>
+      <div class="toolbar">
+        <button class="btn ghost" type="button" id="back-btn">← All games</button>
+        <a class="btn" id="csv-link" href="#" download>Download CSV</a>
+      </div>
+      <h2 id="d-title"></h2>
+      <p class="hint" id="d-meta"></p>
+      <div id="d-podium"></div>
+      <h3>Awards</h3>
+      <div id="d-awards"></div>
+      <h3>All players</h3>
+      <div id="d-table"></div>
+    </section>
+  </div>
+</main>
+
+<script src="avatar.js"></script>
+<script src="settings.js"></script>
+<script src="game-ui.js"></script>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const U = window.QIui;
+let outfits = {};
+async function api(path) {
+  const res = await fetch(path);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  return data;
+}
+const when = (ts) => ts ? new Date(ts * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+
+function renderGames(games) {
+  const box = $("#games");
+  box.replaceChildren();
+  if (!games.length) {
+    box.append(U.h("p", { class: "empty-state", text: "No finished games yet. Scores are saved when a game ends." }));
+    return;
+  }
+  const t = U.h("table", { class: "data-table stack" });
+  t.append(U.h("caption", { class: "sr-only", text: "Finished games" }));
+  const head = U.h("tr", {});
+  ["Game", "When", "Class", "Players", "Winner", ""].forEach((c) => head.append(U.h("th", { scope: "col", text: c })));
+  t.append(U.h("thead", {}, head));
+  const tb = U.h("tbody", {});
+  games.forEach((g) => {
+    const tr = U.h("tr", {});
+    tr.append(U.h("th", { scope: "row", text: `${g.quiz}  (${g.questions} questions)` }),
+      U.h("td", { "data-label": "When", text: when(g.ended) }),
+      U.h("td", { "data-label": "Class", text: g.class || "none" }),
+      U.h("td", { "data-label": "Players", text: String(g.players) }),
+      U.h("td", { "data-label": "Winner", text: g.winner ? `${g.winner} (${(g.top_score || 0).toLocaleString()})` : "none" }));
+    const td = U.h("td", { "data-label": "" });
+    const b = U.h("button", { type: "button", class: "btn", text: "View scores" });
+    b.setAttribute("aria-label", `View scores for ${g.quiz}, ${when(g.ended)}`);
+    b.addEventListener("click", () => openGame(g.id));
+    td.append(b);
+    tr.append(td);
+    tb.append(tr);
+  });
+  t.append(tb);
+  box.append(U.h("div", { class: "table-wrap" }, t));
+}
+
+async function openGame(id) {
+  const d = await api(`/api/games/${id}`);
+  const g = d.game;
+  $("#list-view").hidden = true;
+  $("#detail-view").hidden = false;
+  $("#d-title").textContent = `${g.quiz}`;
+  $("#d-meta").textContent = `${when(g.ended)} · ${g.players} players · ${g.questions} questions · hosted by ${g.host}` + (g.class ? ` for ${g.class}` : "");
+  $("#csv-link").href = `/api/games/${id}.csv`;
+  const rows = d.scores.map((s) => ({ ...s, outfit: "classic" }));
+  U.podium($("#d-podium"), rows, outfits);
+  const names = {};
+  d.scores.forEach((s) => s.awards.forEach((k) => { names[k] = s; }));
+  const aw = ["mvp", "sharpshooter", "speedster", "streak"].filter((k) => names[k]).map((k) => {
+    const s = names[k];
+    const detail = k === "mvp" ? `${s.score.toLocaleString()} points`
+      : k === "sharpshooter" ? `${Math.round((s.accuracy || 0) * 100)}% correct`
+      : k === "speedster" ? `${s.avg_correct_seconds} s average on right answers` : `${s.best_streak} right in a row`;
+    return { key: k, name: s.name, detail };
+  });
+  U.awards($("#d-awards"), aw);
+  if (!aw.length) $("#d-awards").textContent = "No awards for this game.";
+  U.resultsTable($("#d-table"), d.scores);
+  window.scrollTo(0, 0);
+}
+$("#back-btn").addEventListener("click", () => { $("#detail-view").hidden = true; $("#list-view").hidden = false; });
+
+(async function init() {
+  try {
+    const me = (await api("/api/me")).user;
+    if (!me) { $("#denied").hidden = false; return; }
+    if (me.role !== "teacher" && me.role !== "admin") {
+      $("#denied-title").textContent = "Saved scores are for teachers and the admin";
+      $("#denied").hidden = false; return;
+    }
+    outfits = (await api("/api/outfits")).outfits;
+    $("#app").hidden = false;
+    $("#scope-note").textContent = me.role === "admin"
+      ? "You see every game played on this device."
+      : "You see games you hosted and games hosted for your classes.";
+    renderGames((await api("/api/games")).games);
+    const want = new URLSearchParams(location.search).get("game");
+    if (want) openGame(Number(want)).catch(() => {});
+  } catch (_) { $("#denied").hidden = false; }
+})();
+</script>
+</body>
+</html>

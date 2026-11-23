@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QuizIt</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -45,9 +46,12 @@
 
       <div class="actions">
         <a class="btn primary" href="host.html">Host a game</a>
-        <button class="btn" type="button" data-go="create">Create a quiz</button>
+        <a class="btn" href="quizzes.html" id="quiz-btn" hidden>Quizzes</a>
+        <a class="btn" href="questions.html" id="bank-btn" hidden>Question bank</a>
+        <a class="btn" href="scores.html" id="scores-btn" hidden>Saved scores</a>
+        <a class="btn" href="teacher.html" id="dash-btn" hidden>Class dashboard</a>
         <button class="btn ghost" type="button" id="how-btn">How to play</button>
-        <button class="btn ghost" type="button" data-go="admin" id="admin-btn" hidden>Admin panel</button>
+        <a class="btn ghost" href="admin.html" id="admin-btn" hidden>Admin panel</a>
       </div>
     </div>
 
@@ -101,20 +105,26 @@
   <h2 id="how-title">How to play</h2>
   <ol class="how">
     <li><strong>Join.</strong> Enter the host's game code, or log in first to keep your points.</li>
-    <li><strong>Answer.</strong> Pick one of four answers before the timer ends. Three are
-      AI-written near-misses that are fact-checked before they reach you, so read carefully. Correct and fast scores up to 1,000.</li>
-    <li><strong>Spend points.</strong> If your teacher has turned power-ups on (they are off
-      by default), you can buy one before a question with your in-game score:
+    <li><strong>Answer.</strong> Tap one of the answers (two to four of them) before the timer ends.
+      Right and fast scores up to 1,000. Streaks of right answers earn awards.</li>
+    <li><strong>Power-ups.</strong> Only when your teacher has turned them on for the class (they are
+      off by default). Spend game points on one between questions, or before you answer:
       <table class="prices" id="price-table" aria-label="Power-up prices"></table>
       <span class="hint" id="price-note"></span></li>
-    <li><strong>Bank and unlock.</strong> When the game ends, your score is banked to your
-      account. Spend banked points on outfit rolls; duplicates give a partial refund.</li>
+    <li><strong>See how you did.</strong> After every question the right answer and the leaderboard
+      appear. At the end the top three stand on the podium, and awards go to the MVP, the most
+      accurate player, the fastest and the longest streak.</li>
+    <li><strong>Bank and unlock.</strong> If you are logged in, your final score is saved to your
+      account and counts for the global leaderboard. Spend banked points on outfit rolls.</li>
+    <li><strong>Settings.</strong> The Settings button on every page changes colours, contrast,
+      text size, motion, and the music and sound effects.</li>
   </ol>
   <form method="dialog"><button class="btn primary wide">Got it</button></form>
 </dialog>
 
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="avatar.js"></script>
+<script src="settings.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

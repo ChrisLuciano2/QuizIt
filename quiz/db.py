@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """SQLite storage for accounts, points, outfits and scores."""
 import sqlite3
 
@@ -46,6 +47,72 @@ CREATE TABLE IF NOT EXISTS class_members (
     joined REAL NOT NULL,
     PRIMARY KEY (class_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS questions (
+    id INTEGER PRIMARY KEY,
+    text TEXT NOT NULL,
+    correct TEXT NOT NULL,
+    wrong TEXT NOT NULL,                -- JSON list, 1 to 3 wrong answers
+    seconds INTEGER NOT NULL DEFAULT 15,
+    builtin INTEGER NOT NULL DEFAULT 0, -- 1 for the hard-coded starter bank
+    created REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS responses (
+    id INTEGER PRIMARY KEY,
+    session_id TEXT NOT NULL,             -- opaque id of one live game, no personal data
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    class_id INTEGER NOT NULL REFERENCES classes(id),
+    question_id INTEGER,                  -- the bank question (may be deleted later)
+    chosen TEXT NOT NULL,                 -- answer text picked (choice order is shuffled)
+    correct INTEGER NOT NULL,
+    elapsed REAL NOT NULL,                -- seconds from question shown to answer
+    late INTEGER NOT NULL DEFAULT 0,
+    ts REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_resp_class_q ON responses (class_id, question_id);
+CREATE INDEX IF NOT EXISTS idx_resp_class_user ON responses (class_id, user_id, ts);
+CREATE INDEX IF NOT EXISTS idx_resp_class_session ON responses (class_id, session_id);
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quizzes (
+    id INTEGER PRIMARY KEY,
+    owner_id INTEGER NOT NULL REFERENCES users(id),
+    name TEXT NOT NULL,
+    created REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quiz_questions (
+    quiz_id INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+    question_id INTEGER NOT NULL,
+    pos INTEGER NOT NULL,
+    PRIMARY KEY (quiz_id, question_id)
+);
+CREATE TABLE IF NOT EXISTS live_games (
+    id INTEGER PRIMARY KEY,
+    session_id TEXT NOT NULL UNIQUE,      -- same opaque id as responses.session_id
+    host_user_id INTEGER,                 -- NULL when a guest hosted
+    class_id INTEGER,
+    quiz_name TEXT,
+    question_count INTEGER NOT NULL,
+    players INTEGER NOT NULL,
+    started REAL,
+    ended REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS live_scores (
+    id INTEGER PRIMARY KEY,
+    game_id INTEGER NOT NULL REFERENCES live_games(id) ON DELETE CASCADE,
+    rank INTEGER NOT NULL,
+    name TEXT NOT NULL,                   -- display name only
+    user_id INTEGER,                      -- NULL for guests
+    score INTEGER NOT NULL,
+    answered INTEGER NOT NULL,
+    correct INTEGER NOT NULL,
+    best_streak INTEGER NOT NULL,
+    avg_correct_seconds REAL,
+    awards TEXT NOT NULL DEFAULT ''       -- comma list: mvp,sharpshooter,...
+);
+CREATE INDEX IF NOT EXISTS idx_scores_game ON live_scores (game_id, rank);
+CREATE INDEX IF NOT EXISTS idx_games_ended ON live_games (ended);
 """
 
 
@@ -64,5 +131,8 @@ def _migrate(conn):
     if "class_id" not in cols:
         conn.execute("ALTER TABLE games ADD COLUMN class_id INTEGER "
                      "REFERENCES classes(id)")
+    qcols = [r["name"] for r in conn.execute("PRAGMA table_info(questions)")]
+    if "topic" not in qcols:
+        conn.execute("ALTER TABLE questions ADD COLUMN topic TEXT")
     conn.execute("UPDATE users SET role = 'student' WHERE role = 'player'")
     conn.commit()

@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """A separate AI check that a "wrong" answer really is wrong.
 
 The generator can slip up: it may write an answer that is actually correct

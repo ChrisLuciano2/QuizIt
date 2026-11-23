@@ -1,3 +1,4 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """End-to-end checks of the class API over real HTTP (in-memory database)."""
 import http.client
 import json

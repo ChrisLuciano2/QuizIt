@@ -1,9 +1,16 @@
+# Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """Runs the rounds, scoring, power-ups and leaderboard."""
 import time
 
 from . import classes, config, leaderboard, powerups
 
 FREEZE_SECONDS = 5
+
+
+def score_for(seconds_allowed, elapsed):
+    """Faster correct answers earn more, up to MAX_POINTS (half for a last-second hit)."""
+    half = config.MAX_POINTS / 2
+    return int(half + half * max(0, 1 - elapsed / seconds_allowed))
 
 
 class Game:
@@ -27,9 +34,7 @@ class Game:
 
     def points(self, question, elapsed, allowed=None):
         """Faster correct answers earn more, up to MAX_POINTS."""
-        allowed = allowed or question.seconds
-        half = config.MAX_POINTS / 2
-        return int(half + half * max(0, 1 - elapsed / allowed))
+        return score_for(allowed or question.seconds, elapsed)
 
     def leaderboard(self):
         return sorted(self.players, key=lambda p: p.score, reverse=True)
