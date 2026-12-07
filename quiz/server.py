@@ -1,5 +1,6 @@
 # Author: Chris Luciano (CST-461, QuizIt). Code assistance: Claude (Anthropic).
 """Web server: static front end plus a small JSON API. Standard library only."""
+import base64
 import json
 import mimetypes
 import re
@@ -10,12 +11,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import (admin, analytics, auth, bank, classes, config, db, leaderboard, live,
-               outfits, powerups, quizzes, scores)
+from . import (admin, analytics, auth, bank, classes, config, db, kahoot, leaderboard,
+               live, outfits, powerups, quizzes, scores, transfer)
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 COOKIE = "quizit_session"
 MAX_BODY = 4096
+MAX_IMPORT = 4 * 1024 * 1024      # a Kahoot report, base64 encoded
 
 
 def public_user(conn, row):
@@ -45,9 +47,12 @@ def make_handler(conn):
             return auth.user_for_token(conn, self.token())
 
         def send_csv(self, text, filename):
+            self.send_download(text, "text/csv", filename)
+
+        def send_download(self, text, ctype, filename):
             data = text.encode()
             self.send_response(200)
-            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Type", f"{ctype}; charset=utf-8")
             self.send_header("Content-Disposition",
                              f'attachment; filename="{filename}"')
             self.send_header("Content-Length", str(len(data)))
@@ -68,7 +73,10 @@ def make_handler(conn):
 
         def read_json(self):
             n = int(self.headers.get("Content-Length") or 0)
-            if n > MAX_BODY:
+            limit = {"/api/quizzes/import": transfer.MAX_BYTES,
+                     "/api/quizzes/import-kahoot": MAX_IMPORT}.get(
+                         self.path.split("?")[0], MAX_BODY)
+            if n > limit:
                 return {}
             try:
                 data = json.loads(self.rfile.read(n) or b"{}")
@@ -121,6 +129,8 @@ def make_handler(conn):
                 if row:
                     self.send_json(200, {"quizzes": quizzes.list_quizzes(conn, row)})
                 return
+            if path == "/api/quizzes/export":
+                return self.quiz_export()
             if path == "/api/games" or path.startswith("/api/games/"):
                 return self.games_get(path)
             if path == "/api/admin/users":
@@ -184,6 +194,20 @@ def make_handler(conn):
             if path == "/api/live/host-info":
                 return self.send_json(200, live.host_info())
             self.serve_static(path)
+
+        def quiz_export(self):
+            row = self.require(STAFF)
+            if not row:
+                return
+            raw = parse_qs(urlparse(self.path).query).get("id", [""])[0]
+            try:
+                if not re.fullmatch(r"[0-9]{1,12}", raw):
+                    raise quizzes.QuizError("Quiz not found.")
+                data = transfer.export_quiz(conn, row, int(raw))
+            except quizzes.QuizError as e:
+                return self.send_json(400, {"error": str(e)})
+            self.send_download(json.dumps(data, indent=2, ensure_ascii=False),
+                               "application/json", transfer.filename(data["name"]))
 
         def games_get(self, path):
             row = self.require(STAFF)
@@ -291,6 +315,16 @@ def make_handler(conn):
                         return self.send_json(
                             403, {"error": "That needs a teacher or admin account."})
                     result = self.bank_post(path, body)
+                elif path == "/api/quizzes/import":
+                    if row["role"] not in STAFF:
+                        return self.send_json(
+                            403, {"error": "That needs a teacher or admin account."})
+                    result = transfer.import_quiz(conn, row, body.get("file"))
+                elif path == "/api/quizzes/import-kahoot":
+                    if row["role"] not in STAFF:
+                        return self.send_json(
+                            403, {"error": "That needs a teacher or admin account."})
+                    result = self.kahoot_import(row, body)
                 elif path in ("/api/quizzes", "/api/quizzes/update", "/api/quizzes/delete"):
                     if row["role"] not in STAFF:
                         return self.send_json(
@@ -309,6 +343,17 @@ def make_handler(conn):
             except (auth.AuthError, classes.ClassError, bank.BankError, quizzes.QuizError,
                     admin.AdminError, live.LiveError, ValueError) as e:
                 self.send_json(400, {"error": str(e)})
+
+        def kahoot_import(self, row, body):
+            try:
+                data = base64.b64decode(body.get("xlsx") or "", validate=True)
+            except (TypeError, ValueError):
+                data = b""
+            if not data:
+                raise quizzes.QuizError("Choose a Kahoot .xlsx file under 3 MB.")
+            name = body.get("name")
+            quiz, skipped = kahoot.read(data, name if isinstance(name, str) else "")
+            return {**transfer.import_quiz(conn, row, quiz), "skipped": skipped}
 
         def quiz_post(self, row, path, body):
             qid = body.get("id")

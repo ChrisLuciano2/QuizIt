@@ -157,9 +157,21 @@ effects on/off with volume. Saved on the device.
 - The server's LAN IP is auto-detected (`live.local_ip()`) so the QR code works from any
   device on the network. Port is configurable via `QUIZIT_PORT` if 8000 is taken.
 
+## Importing and exporting quizzes
+On the Quizzes page (teacher or admin), **Export** downloads a quiz as `<name>.quizit.json`.
+**Import a quiz** loads such a file, for example one from a classmate's QuizIt: its questions go
+into the question bank (identical ones are reused) and the quiz appears in your list. A quiz with
+the same name gets " (2)". The file holds only the quiz name and questions (answers, topic, timer),
+no accounts or scores. A QuizIt file with any invalid question is refused and nothing is saved.
+
+**Kahoot:** the same button reads a Kahoot `.xlsx`: the report downloaded after a game, or a
+filled-in Kahoot spreadsheet template. Questions QuizIt cannot hold (polls, several correct
+answers, more than 4 choices) are skipped and listed. Timers are kept within 5 to 120 seconds.
+Old `.xls` reports are not read. Tested with stand-in files, not yet with a real Kahoot download.
+
 ## Status
 Built: the whole web game (host, join, reveal, leaderboard, podium, awards, music), the admin
-tools, quizzes, saved scores, the class dashboard, and the Settings panel. 181 automated tests
+tools, quizzes, saved scores, the class dashboard, and the Settings panel. 192 automated tests
 (`python -m unittest discover -s tests`) plus a scripted real-browser run.
 Not built: the outfit shop and
 profile screens, student/teacher home pages, PDF export, and AI-written wrong answers from

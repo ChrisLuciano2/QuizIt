@@ -31,6 +31,15 @@
     <h2>Your quizzes</h2>
     <div id="list"></div>
 
+    <h2>Import a quiz</h2>
+    <p class="hint">Choose a Kahoot spreadsheet (.xlsx: the report downloaded after a game, or Kahoot's question template) or a quiz file exported from QuizIt. Its questions are added to the question bank.</p>
+    <div class="actions">
+      <label for="import-file">Quiz file (.xlsx or .json)</label>
+      <input type="file" id="import-file" accept=".xlsx,.json,application/json">
+    </div>
+    <p class="error" id="import-error" role="alert"></p>
+    <p class="hint" id="import-note" role="status"></p>
+
     <h2 id="form-title">Build a quiz</h2>
     <form id="quiz-form" novalidate>
       <label for="q-name">Quiz name</label>
@@ -97,6 +106,8 @@ function renderList() {
     const actions = h("div", { class: "actions" });
     actions.append(
       h("a", { class: "btn primary", href: `host.html?quiz=${q.id}`, text: "Start this quiz" }),
+      h("a", { class: "btn", href: `/api/quizzes/export?id=${q.id}`, download: "", text: "Export",
+        "aria-label": `Export ${q.name}` }),
       btn("Edit", () => startEdit(q)),
       btn("Delete", async () => {
         if (!confirm(`Delete the quiz "${q.name}"? The questions stay in the bank.`)) return;
@@ -171,6 +182,37 @@ function reset() {
   $("#q-error").textContent = "";
   renderAvail(); renderSelected();
 }
+$("#import-file").addEventListener("change", async (e) => {
+  const input = e.target, file = input.files[0];
+  if (!file) return;
+  const error = $("#import-error");
+  error.textContent = "";
+  $("#import-note").textContent = "";
+  try {
+    let out;
+    if (/\.xlsx?$/i.test(file.name)) {
+      if (/\.xls$/i.test(file.name)) throw new Error("Old .xls files can't be read. Open it in Excel and save it as .xlsx.");
+      if (file.size > 3 * 1024 * 1024) throw new Error("That spreadsheet is over 3 MB.");
+      const url = await new Promise((ok, bad) => {
+        const r = new FileReader();
+        r.onload = () => ok(r.result); r.onerror = () => bad(new Error("Could not read that file."));
+        r.readAsDataURL(file);
+      });
+      const name = file.name.replace(/\.xlsx$/i, "").slice(0, 60);
+      out = await api("/api/quizzes/import-kahoot", { name, xlsx: url.slice(url.indexOf(",") + 1) });
+      if (out.skipped.length) $("#import-note").textContent = `Skipped ${out.skipped.length}. ${out.skipped.join("; ")}`;
+    } else {
+      if (file.size > 500 * 1024) throw new Error("That file is too big to be a quiz.");
+      let data;
+      try { data = JSON.parse((await file.text()).replace(/^\uFEFF/, "")); }
+      catch (_) { throw new Error("That file is not valid JSON."); }
+      out = await api("/api/quizzes/import", { file: data });
+    }
+    toast(`Imported "${out.quiz.name}": ${out.added} new, ${out.reused} already in the bank.`);
+    await load();
+  } catch (err) { error.textContent = err.message; }
+  input.value = "";          // lets the same file be chosen again
+});
 $("#cancel-btn").addEventListener("click", reset);
 $("#filter").addEventListener("input", renderAvail);
 $("#quiz-form").addEventListener("submit", async (e) => {
